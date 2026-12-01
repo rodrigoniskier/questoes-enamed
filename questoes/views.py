@@ -784,7 +784,9 @@ def prova_gerada_view(request):
         reposicao = tipo_prova == "reposicao"
         total_reposicao = TOTAL_QUESTOES_REPOSICAO if reposicao else None
         if reposicao and sum(quantidades.values()) > total_reposicao:
-            return falha(f"Ajuste as quantidades dos componentes para somarem até {total_reposicao} questões.")
+            return falha(
+                f"Ajuste as quantidades dos componentes para somarem até {total_reposicao} questões."
+            )
 
         usos = {
             "reposicao": USOS_REPOSICAO,
