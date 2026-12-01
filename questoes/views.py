@@ -15,7 +15,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import OuterRef, Subquery
 from django.forms import formset_factory
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.middleware.csrf import get_token
@@ -48,6 +48,9 @@ from .submission import (
 from .utils import gerar_questao_com_ia
 
 logger = logging.getLogger(__name__)
+
+TOTAL_QUESTOES_REPOSICAO = 50
+USOS_REPOSICAO = ("REPOSICAO", "AMBAS")
 
 
 # --- VIEW DE GESTÃO DO PROFESSOR (VISUALIZAR/EDITAR USO) ---
@@ -683,6 +686,7 @@ def prova_gerada_view(request):
     token_prova = request.GET.get("prova_token", "")
     tipo_prova = request.GET.get("tipo_prova", "integrada")
     exportar_txt = request.GET.get("formato_txt") == "1"
+    ajustes_reposicao = []
 
     def falha(mensagem, status=400):
         if modo_preflight:
@@ -711,20 +715,30 @@ def prova_gerada_view(request):
         ):
             return falha("Confirmação inválida. Gere uma nova prova.")
 
-        questoes_db = Questao.objects.filter(pk__in=ids, status__in=Questao.STATUS_APROVADOS)
+        tipo_prova = dados["tipo_prova"]
+        questoes_db = (
+            Questao.objects.filter(pk__in=ids, status__in=Questao.STATUS_APROVADOS)
+            .select_related("componente")
+            .prefetch_related("alternativas")
+        )
+        if tipo_prova == "reposicao":
+            if len(ids) != TOTAL_QUESTOES_REPOSICAO:
+                return falha(f"Gere uma nova prova de reposição com {TOTAL_QUESTOES_REPOSICAO} questões.")
+            questoes_db = questoes_db.filter(uso_prova__in=USOS_REPOSICAO)
         mapa = {questao.pk: questao for questao in questoes_db}
         if len(mapa) != len(ids):
             return falha("A seleção da prova foi modificada. Gere uma nova prova.")
         questoes_selecionadas = [mapa[pk] for pk in ids]
         if not questoes_sao_unicas(questoes_selecionadas):
             return falha("A seleção contém questões repetidas. Gere uma nova prova.")
-        componentes_ids = {questao.componente_id for questao in questoes_selecionadas}
+        componentes_ids = {
+            questao.componente.consolidado_em_id or questao.componente_id for questao in questoes_selecionadas
+        }
         componentes_da_prova = (
             ComponenteCurricular.objects.filter(pk__in=componentes_ids)
             .select_related("periodo__semestre")
             .order_by("nome")
         )
-        tipo_prova = dados["tipo_prova"]
         exportar_txt = dados["exportar_txt"]
         try:
             identificacao = _identificacao_prova(dados)
@@ -767,20 +781,44 @@ def prova_gerada_view(request):
                 )
             quantidades[componente.pk] = int(valor)
 
+        reposicao = tipo_prova == "reposicao"
+        total_reposicao = TOTAL_QUESTOES_REPOSICAO if reposicao else None
+        if reposicao and sum(quantidades.values()) > total_reposicao:
+            return falha(f"Ajuste as quantidades dos componentes para somarem até {total_reposicao} questões.")
+
+        usos = {
+            "reposicao": USOS_REPOSICAO,
+            "residencia": ("RESIDENCIA",),
+            "simulado": ("SIMULADO",),
+        }.get(tipo_prova, ("INTEGRADA", "AMBAS"))
+        elegiveis = Questao.objects.filter(
+            status__in=Questao.STATUS_APROVADOS, uso_prova__in=usos
+        ).prefetch_related("alternativas")
         bancos = []
+        banco_por_componente = {}
         for componente in componentes_da_prova:
-            query_base = Q(componente=componente, status__in=Questao.STATUS_APROVADOS)
-            if tipo_prova == "reposicao":
-                query_tipo = Q(uso_prova="REPOSICAO") | Q(uso_prova="AMBAS")
-            elif tipo_prova == "residencia":
-                query_tipo = Q(uso_prova="RESIDENCIA")
-            elif tipo_prova == "simulado":
-                query_tipo = Q(uso_prova="SIMULADO")
-            else:
-                query_tipo = Q(uso_prova="INTEGRADA") | Q(uso_prova="AMBAS")
-            aprovadas = list(Questao.objects.filter(query_base & query_tipo))
-            bancos.append((componente.pk, aprovadas))
-        questoes_selecionadas = selecionar_questoes_unicas(bancos, quantidades)
+            ids_banco = componente.ids_compartilhados() if reposicao else (componente.pk,)
+            banco_por_componente.update(dict.fromkeys(ids_banco, componente.pk))
+            bancos.append((componente.pk, elegiveis.filter(componente_id__in=ids_banco)))
+
+        questoes_selecionadas = selecionar_questoes_unicas(bancos, quantidades, total=total_reposicao)
+        if reposicao:
+            if len(questoes_selecionadas) < total_reposicao:
+                return falha(
+                    f"A reposição precisa de {total_reposicao} questões. Há somente "
+                    f"{len(questoes_selecionadas)} questões distintas e aprovadas com destino à reposição "
+                    "nos componentes selecionados. Revise a seleção ou as aprovações no banco."
+                )
+            contagens = Counter(banco_por_componente[q.componente_id] for q in questoes_selecionadas)
+            ajustes_reposicao = [
+                {
+                    "componente": componente.nome,
+                    "solicitadas": quantidades[componente.pk],
+                    "selecionadas": contagens[componente.pk],
+                }
+                for componente in componentes_da_prova
+                if contagens[componente.pk] != quantidades[componente.pk]
+            ]
         if not questoes_selecionadas:
             return falha("Não há questões aprovadas para compor esta prova.")
         if len(questoes_selecionadas) > 300:
@@ -813,6 +851,7 @@ def prova_gerada_view(request):
                 "codigo_prova": codigo,
                 "url_abertura": url,
                 "exportar_txt": exportar_txt,
+                "ajustes_reposicao": ajustes_reposicao,
                 **identificacao,
             }
         )

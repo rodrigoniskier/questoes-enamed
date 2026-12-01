@@ -3,6 +3,7 @@
 import csv
 import io
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -169,6 +170,7 @@ class GeradorCartaoTests(TestCase):
         cartao = html.split('<section class="pagina cartao-respostas">', 1)[1]
         self.assertIn(codigo, cartao)
 
+    @patch("questoes.views.TOTAL_QUESTOES_REPOSICAO", 5)
     def test_capa_preserva_modalidades_e_identificacao_multiperiodo(self):
         for tipo, uso, titulo in (
             ("reposicao", "REPOSICAO", "PROVA DE REPOSIÇÃO"),
