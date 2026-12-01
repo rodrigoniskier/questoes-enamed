@@ -14,8 +14,11 @@ def identidade_questao(questao):
     """Identidade editorial: tipo, texto-base, comando e segunda proposição.
 
     O caminho da imagem separa questões com comandos iguais e imagens distintas.
-    Duas cópias do mesmo texto em componentes diferentes usam a mesma identidade.
+    Afirmativas distintas diferenciam itens de resposta múltipla com o mesmo comando.
     """
+    afirmativas = ()
+    if questao.tipo_questao == "MULTIPLA_ESCOLHA":
+        afirmativas = tuple(sorted(_normalizar(alt.texto) for alt in questao.alternativas.all()))
     imagem = getattr(questao, "imagem", None)
     imagem_nome = getattr(imagem, "name", imagem) or ""
     return (
@@ -24,6 +27,7 @@ def identidade_questao(questao):
         _normalizar(questao.enunciado),
         _normalizar(questao.proposicao_dois),
         _normalizar(imagem_nome),
+        afirmativas,
     )
 
 
@@ -33,8 +37,10 @@ def questoes_sao_unicas(questoes):
     return len(identidades) == len(set(identidades)) and len(ids) == len(set(ids))
 
 
-def selecionar_questoes_unicas(bancos, quantidades):
-    """Monta a maior seleção possível respeitando cotas e conteúdo único.
+def selecionar_questoes_unicas(bancos, quantidades, *, total=None):
+    """Prioriza as cotas dos componentes e mantém conteúdo único.
+
+    Quando informado, o total pode ser completado com sobras dos bancos selecionados.
 
     'bancos' contém pares (ID de componente, questões elegíveis).
     Um emparelhamento por caminhos de aumento evita que um componente com
@@ -77,9 +83,19 @@ def selecionar_questoes_unicas(bancos, quantidades):
     for slot in slots:
         encontrar_caminho(slot, set())
 
-    return [
-        escolhidas[(componente_id, numero)]
-        for componente_id in ordem
-        for numero in range(quantidades[componente_id])
-        if (componente_id, numero) in escolhidas
-    ]
+    por_componente = {componente_id: [] for componente_id in ordem}
+    for (componente_id, _), questao in sorted(escolhidas.items()):
+        por_componente[componente_id].append(questao)
+
+    if total is not None and len(escolhidas) < total:
+        sobras = {}
+        for componente_id, opcoes in candidatos.items():
+            for identidade, questao in opcoes:
+                if identidade not in donos:
+                    sobras.setdefault(identidade, (componente_id, questao))
+
+        quantidade_extra = min(total - len(escolhidas), len(sobras))
+        for componente_id, questao in random.sample(list(sobras.values()), quantidade_extra):
+            por_componente[componente_id].append(questao)
+
+    return [questao for componente_id in ordem for questao in por_componente[componente_id]]

@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 from unittest import skipUnless
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
@@ -161,6 +162,7 @@ class ExamPromptIntegrationTests(TestCase):
             reverse("prova_gerada"), {"componentes": [self.questao.componente_id], **parametros}
         )
 
+    @patch("questoes.views.TOTAL_QUESTOES_REPOSICAO", 1)
     def test_print_and_txt_keep_one_command_without_changing_saved_content_or_answers(self):
         antes = Questao.objects.values().get(pk=self.questao.pk)
         alternativas_antes = list(self.questao.alternativas.values())

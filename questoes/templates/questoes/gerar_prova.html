@@ -174,6 +174,10 @@
         <h2 id="modal-gabarito-titulo">Distribuição do gabarito</h2>
         <p id="modal-gabarito-identificacao"></p>
         <p id="modal-gabarito-codigo"></p>
+        <div id="modal-reposicao-ajustes" class="mb-4 text-sm" hidden>
+            <p>Quantidades ajustadas para completar a reposição</p>
+            <ul></ul>
+        </div>
         <div id="modal-gabarito-letras" aria-label="Frequências das letras corretas"></div>
         <div class="modal-acoes">
             <button type="button" id="modal-gabarito-cancelar">Voltar e ajustar</button>
@@ -303,6 +307,14 @@
                     [dados.periodo_prova, dados.turma_prova && 'Turma ' + dados.turma_prova].filter(Boolean).join(' · ');
                 const codigo = document.getElementById('modal-gabarito-codigo');
                 codigo.textContent = 'Prova: ' + dados.codigo_prova + ' · ' + dados.total + ' questões';
+                const ajustes = document.getElementById('modal-reposicao-ajustes');
+                const linhas = (dados.ajustes_reposicao || []).map(item => {
+                    const linha = document.createElement('li');
+                    linha.textContent = item.componente + ': de ' + item.solicitadas + ' para ' + item.selecionadas;
+                    return linha;
+                });
+                ajustes.querySelector('ul').replaceChildren(...linhas);
+                ajustes.hidden = linhas.length === 0;
                 const lista = document.getElementById('modal-gabarito-letras');
                 lista.replaceChildren();
                 dados.distribuicao.forEach(item => {
