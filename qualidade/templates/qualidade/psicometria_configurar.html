@@ -1,0 +1,21 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · PSICOMETRIA</p>
+    <h1>Faixas e limites da análise · {{ semestre.nome }}</h1>
+    <p>Defina as faixas validadas pelo NDE. Dificuldade (p) é a proporção de estudantes que acertam a questão. Não há valores padrão.</p>
+  </header>
+  {% if erro %}<p role="alert">{{ erro }}</p>{% endif %}
+  <form method="post" class="audit-form">{% csrf_token %}
+    <div class="audit-field"><label for="corte_1">Extremamente difícil: p abaixo de</label><input id="corte_1" name="corte_1" inputmode="decimal" value="{{ valores.corte_1 }}"></div>
+    <div class="audit-field"><label for="corte_2">Difícil: p abaixo de</label><input id="corte_2" name="corte_2" inputmode="decimal" value="{{ valores.corte_2 }}"></div>
+    <div class="audit-field"><label for="corte_3">Média: p abaixo de</label><input id="corte_3" name="corte_3" inputmode="decimal" value="{{ valores.corte_3 }}"></div>
+    <div class="audit-field"><label for="corte_4">Fácil: p abaixo de (acima disso: extremamente fácil)</label><input id="corte_4" name="corte_4" inputmode="decimal" value="{{ valores.corte_4 }}"></div>
+    <div class="audit-field"><label for="discriminacao_minima">Discriminação mínima aceitável (correlação ponto-bisserial)</label><input id="discriminacao_minima" name="discriminacao_minima" inputmode="decimal" value="{{ valores.discriminacao_minima }}"></div>
+    <div class="audit-field"><label for="n_minimo">Mínimo de estudantes para análise confiável</label><input id="n_minimo" name="n_minimo" inputmode="numeric" value="{{ valores.n_minimo }}"></div>
+    <button type="submit">Salvar</button>
+    <a href="{% url 'qualidade:psicometria' %}?semestre={{ semestre.nome|urlencode }}">Cancelar</a>
+  </form>
+</main>
+{% endblock %}

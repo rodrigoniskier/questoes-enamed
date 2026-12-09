@@ -12,5 +12,8 @@ urlpatterns = [
     path("classificar/<int:pk>/", views.classificar_questao, name="classificar_questao"),
     path("importar/", views.importar, name="importar"),
     path("importar/<int:pk>/", views.importar_previa, name="importar_previa"),
+    path("psicometria/", views.psicometria_painel, name="psicometria"),
+    path("psicometria.csv", views.psicometria_csv, name="psicometria_csv"),
+    path("psicometria/configurar/", views.psicometria_configurar, name="psicometria_configurar"),
     path("elaboracao.csv", views.elaboracao_csv, name="elaboracao_csv"),
 ]

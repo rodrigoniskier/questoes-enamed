@@ -21,6 +21,7 @@
     <p><a href="{% url 'qualidade:elaboracao' %}">Elaboração e revisão de questões</a></p>
     {% if perms.qualidade.gerenciar_classificacao %}<p><a href="{% url 'qualidade:checklist_lista' %}">Check list técnico-pedagógico (NAPED)</a></p>{% endif %}
     {% if perms.qualidade.administrar_importacoes %}<p><a href="{% url 'qualidade:importar' %}">Importar leitura óptica</a></p>{% endif %}
+    <p><a href="{% url 'qualidade:psicometria' %}">Psicometria por questão</a></p>
     <p>Em construção: importação da leitura óptica, análise psicométrica, classificação das questões e painéis.</p>
   </section>
 </main>

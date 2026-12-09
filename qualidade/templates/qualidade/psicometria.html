@@ -1,0 +1,51 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · PSICOMETRIA</p>
+    <h1>Análise psicométrica por questão</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <label for="prova">Prova</label>
+      <select id="prova" name="prova">{% for c, turmas in grupos.items %}<option value="{{ c }}" {% if c == codigo %}selected{% endif %}>{{ c }} ({{ turmas|join:", " }})</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+      {% if pode_exportar and resultado %}<a href="{% url 'qualidade:psicometria_csv' %}?semestre={{ semestre.nome|urlencode }}&prova={{ codigo|urlencode }}">Exportar CSV</a>{% endif %}
+      {% if pode_configurar and semestre %}<a href="{% url 'qualidade:psicometria_configurar' %}?semestre={{ semestre.nome|urlencode }}">Faixas e limites</a>{% endif %}
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% elif not config %}<p role="alert">As faixas de dificuldade deste semestre ainda não foram definidas pelo NDE/coordenação.{% if pode_configurar %} <a href="{% url 'qualidade:psicometria_configurar' %}?semestre={{ semestre.nome|urlencode }}">Configurar agora</a>.{% endif %}</p>
+  {% elif not grupos %}<p>Nenhuma prova importada neste semestre.</p>
+  {% elif erro %}<p role="alert">{{ erro }}</p>
+  {% elif resultado %}
+  <section class="audit-section" aria-label="Prova">
+    <p>Estudantes: <strong>{{ resultado.prova.alunos }}</strong> · questões analisadas: <strong>{{ resultado.prova.itens_validos }}</strong> · média de acertos: <strong>{{ resultado.prova.media_acertos|floatformat:1 }}</strong> (desvio {{ resultado.prova.desvio|floatformat:1 }}) · KR-20: <strong>{% if resultado.prova.kr20 is None %}—{% else %}{{ resultado.prova.kr20|floatformat:2 }}{% endif %}</strong> · erro-padrão de medida: {% if resultado.prova.sem is None %}—{% else %}{{ resultado.prova.sem|floatformat:2 }}{% endif %} acertos.</p>
+    {% if resultado.prova.amostra_pequena %}<p role="alert">Amostra abaixo do mínimo ({{ config.n_minimo }}): interprete com cautela.</p>{% endif %}
+    {% if resultado.grupo.anuladas_divergem %}<p role="alert">As turmas deste código informaram anuladas diferentes; foi usada a união delas.</p>{% endif %}
+    <p class="helptext">Respostas em branco contam como não acerto. Questões anuladas ficam fora. Discriminação: correlação do acerto na questão com o total nas demais; D = proporção de acertos dos 27% melhores menos a dos 27% piores.</p>
+  </section>
+  <section class="audit-section" aria-label="Questões">
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Q</th><th scope="col">Gab.</th><th scope="col">p</th><th scope="col">Classe</th><th scope="col">Branco</th><th scope="col">r</th><th scope="col">D</th><th scope="col">Alertas</th></tr></thead>
+      <tbody>{% for i in resultado.itens %}
+        {% if i.anulada %}<tr><th scope="row">{{ i.numero }}</th><td colspan="7">Anulada</td></tr>
+        {% else %}<tr><th scope="row">{{ i.numero }}</th><td>{{ i.gabarito }}</td><td>{{ i.p|floatformat:2 }}</td><td>{{ i.classe }}</td><td>{{ i.pct_branco|floatformat:0 }}%</td><td>{% if i.r_pb is None %}—{% else %}{{ i.r_pb|floatformat:2 }}{% endif %}</td><td>{{ i.d|floatformat:2 }}</td><td>{{ i.alertas|join:"; " }}</td></tr>{% endif %}
+      {% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="audit-section" aria-label="Distratores">
+    <h2>Distratores (% que escolheu cada alternativa)</h2>
+    {% for i in resultado.itens %}{% if not i.anulada %}
+    <details><summary>Questão {{ i.numero }} (gabarito {{ i.gabarito }})</summary>
+      <div class="audit-table-wrap"><table>
+        <thead><tr><th scope="col">Alt.</th><th scope="col">Todos</th><th scope="col">27% melhores</th><th scope="col">27% piores</th><th scope="col">Observação</th></tr></thead>
+        <tbody>{% for d in i.distratores %}<tr><th scope="row">{{ d.letra }}{% if d.correta %} (correta){% endif %}</th><td>{{ d.pct|floatformat:0 }}%</td><td>{{ d.pct_sup|floatformat:0 }}%</td><td>{{ d.pct_inf|floatformat:0 }}%</td><td>{% if d.pouco_escolhido %}pouco escolhido{% endif %}{% if d.atrai_fortes %} atrai o grupo forte{% endif %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}{% endfor %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

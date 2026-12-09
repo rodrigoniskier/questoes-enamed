@@ -215,3 +215,38 @@ def resumo_classificacao(semestre):
         "com_ia": com_ia,
         "pct_ia": _percentual(iguais_ia, com_ia),
     }
+
+
+def grupos_de_prova(semestre_nome):
+    """Provas importadas do semestre, agrupadas pelo código impresso (mesmo gabarito, várias turmas)."""
+    from .resultados.models import ProvaAplicada
+
+    grupos = {}
+    for prova in ProvaAplicada.objects.using("resultados").filter(semestre=semestre_nome).order_by("turma"):
+        grupos.setdefault(prova.codigo_prova, []).append(prova)
+    return grupos
+
+
+def carregar_grupo(semestre_nome, codigo_prova):
+    """Gabarito, respostas e anuladas do grupo. Anuladas divergentes entre turmas viram a união (e aviso)."""
+    from .resultados.models import ResultadoProva
+
+    provas = grupos_de_prova(semestre_nome).get(codigo_prova)
+    if not provas:
+        return None
+    gabaritos = {p.gabarito for p in provas}
+    if len(gabaritos) != 1:
+        raise ValueError("As turmas deste código têm gabaritos diferentes.")
+    conjuntos = [frozenset(p.anuladas) for p in provas]
+    respostas = list(
+        ResultadoProva.objects.using("resultados")
+        .filter(prova__in=provas)
+        .values_list("respostas", flat=True)
+    )
+    return {
+        "gabarito": gabaritos.pop(),
+        "respostas": respostas,
+        "anuladas": set().union(*conjuntos),
+        "anuladas_divergem": len(set(conjuntos)) > 1,
+        "turmas": [p.turma for p in provas],
+    }
