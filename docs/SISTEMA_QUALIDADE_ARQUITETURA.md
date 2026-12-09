@@ -290,3 +290,9 @@ validação clínica dos itens.
 - Nota = 3,0 × acertos ÷ questões marcadas e não anuladas (como na planilha original). A prévia compara "Marcadas" da planilha com o recalculado e avisa divergências.
 - Observações da planilha original (que citam nomes) não são importadas.
 - Fora deste PR: notas manuais (Desblocados e Reposição) e as análises psicométricas.
+
+## Decisões do PR 6 (notas manuais)
+
+- Desblocados e Reposição trazem só Turma, Nome e Nota (sem CPF/RGM). Cada nome é vinculado, por comparação sem acento/caixa, a um estudante que já tenha leitura óptica no mesmo semestre; sem correspondência, cria-se um cadastro provisório com código derivado do nome (domínio separado do CPF). Nomes ambíguos bloqueiam a confirmação. Homônimos e grafias diferentes podem gerar cadastros duplicados: revisar manualmente.
+- Um estudante só pode ter uma nota por tipo e semestre; a mesma planilha não é importada duas vezes. Notas manuais não entram na psicometria por questão (não há respostas).
+- A análise psicométrica fica para o PR 7.

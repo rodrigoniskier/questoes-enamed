@@ -7,9 +7,10 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from . import leitura
+from . import leitura, leitura_manual
 from .leitura import PlanilhaInvalida
-from .resultados.models import Estudante, ImportacaoRegistro, ProvaAplicada, ResultadoProva
+from .resultados.models import Estudante, ImportacaoRegistro, ProvaAplicada, ResultadoManual, ResultadoProva
+from .resultados.pseudonimo import codigo_nome, normalizar_nome
 
 ALIAS = "resultados"
 VALIDADE_PREVIA = timedelta(hours=24)
@@ -67,6 +68,84 @@ def criar_previa(usuario_login, conteudo, *, semestre, anuladas, n_alternativas)
     )
 
 
+def _estudantes_da_aplicacao(semestre):
+    """Estudantes com leitura óptica no semestre, por nome normalizado (para vincular notas manuais)."""
+    mapa = {}
+    resultados = ResultadoProva.objects.using(ALIAS).filter(prova__semestre=semestre)
+    for estudante in Estudante.objects.using(ALIAS).filter(resultados__in=resultados).distinct():
+        mapa.setdefault(normalizar_nome(estudante.nome), []).append(estudante)
+    return mapa
+
+
+def criar_previa_manual(usuario_login, conteudo, *, semestre, tipo):
+    """Prévia de notas corrigidas à mão. Vincula por nome a quem já tem leitura óptica no semestre."""
+    if tipo not in ResultadoManual.Tipo.values:
+        raise ImportacaoRecusada("Escolha o tipo de prova.")
+    try:
+        linhas, erros, sha = leitura_manual.ler(conteudo)
+    except PlanilhaInvalida as erro:
+        raise ImportacaoRecusada(str(erro)) from None
+    if ResultadoManual.objects.using(ALIAS).filter(arquivo_sha256=sha).exists():
+        raise ImportacaoRecusada("Esta planilha já foi importada.")
+    conhecidos = _estudantes_da_aplicacao(semestre)
+    avisos = []
+    for numero, linha in enumerate(linhas, start=1):
+        candidatos = conhecidos.get(normalizar_nome(linha["nome"]), [])
+        if len(candidatos) > 1:
+            erros.append(f"Linha da planilha {numero}: nome ambíguo; há mais de um estudante com esse nome.")
+        elif candidatos:
+            linha["codigo"] = candidatos[0].codigo
+            avisos.append(
+                f"Linha da planilha {numero}: este estudante também tem prova com leitura óptica no semestre."
+            )
+        else:
+            linha["codigo"] = codigo_nome(linha["nome"])
+        existente = Estudante.objects.using(ALIAS).filter(codigo=linha.get("codigo", "")).first()
+        if (
+            existente
+            and ResultadoManual.objects.using(ALIAS)
+            .filter(estudante=existente, tipo=tipo, semestre=semestre)
+            .exists()
+        ):
+            erros.append(f"Linha da planilha {numero}: este estudante já tem nota deste tipo no semestre.")
+    notas = [Decimal(linha["nota"]) for linha in linhas]
+    resumo = {
+        "tipo": tipo,
+        "registros": len(linhas),
+        "validos": len(linhas),
+        "cartoes": len(linhas),
+        "erros": len(erros),
+        "media": str(leitura.arredondar(sum(notas) / len(notas))) if notas else None,
+        "erros_texto": erros[:50],
+        "avisos_texto": avisos[:50],
+        "anuladas": [],
+        "sugeridas": [],
+    }
+    return ImportacaoRegistro.objects.using(ALIAS).create(
+        recibo=uuid.uuid4(),
+        tipo=tipo,
+        arquivo_sha256=sha,
+        usuario=usuario_login,
+        semestre=semestre,
+        resumo=resumo,
+        payload={"linhas": linhas},
+    )
+
+
+def _gravar_manual(registro, usuario_login):
+    for linha in registro.payload["linhas"]:
+        estudante = Estudante.identificar(linha["codigo"], None, linha["nome"], using=ALIAS)
+        ResultadoManual.objects.using(ALIAS).create(
+            estudante=estudante,
+            tipo=registro.tipo,
+            semestre=registro.semestre,
+            turma=linha["turma"],
+            nota=Decimal(linha["nota"]),
+            arquivo_sha256=registro.arquivo_sha256,
+            importado_por=usuario_login,
+        )
+
+
 def confirmar(registro_id, usuario_login):
     """Grava prova, estudantes e resultados de forma atômica. Repetir a confirmação é inofensivo."""
     qs = ImportacaoRegistro.objects.using(ALIAS)
@@ -87,6 +166,12 @@ def confirmar(registro_id, usuario_login):
         raise ImportacaoRecusada("Esta importação já está em andamento.")
     try:
         with transaction.atomic(using=ALIAS):
+            if registro.tipo != "LEITURA":
+                _gravar_manual(registro, usuario_login)
+                qs.filter(pk=registro.pk).update(
+                    estado=Estado.CONFIRMADA, payload={}, concluido_em=timezone.now()
+                )
+                return qs.get(pk=registro_id), True
             r = registro.resumo
             prova = ProvaAplicada.objects.using(ALIAS).create(
                 semestre=registro.semestre,

@@ -11,9 +11,15 @@
   <form method="post" enctype="multipart/form-data" class="audit-form">{% csrf_token %}
     <div class="audit-field"><label for="semestre">Semestre</label>
       <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if valores.semestre == s.nome or not valores.semestre and ativo and s.pk == ativo.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></div>
-    <div class="audit-field"><label for="n_alternativas">Alternativas por questão (2026.2: 4)</label>
+    <div class="audit-field"><label for="tipo">Tipo de planilha</label>
+      <select id="tipo" name="tipo">
+        <option value="LEITURA" {% if valores.tipo == "LEITURA" %}selected{% endif %}>Leitura óptica (abas Correção e Respostas)</option>
+        <option value="DESBLOQUEADO" {% if valores.tipo == "DESBLOQUEADO" %}selected{% endif %}>Notas manuais: Desblocados (colunas Turma, Nome, Nota)</option>
+        <option value="REPOSICAO" {% if valores.tipo == "REPOSICAO" %}selected{% endif %}>Notas manuais: Reposição (colunas Turma, Nome, Nota)</option>
+      </select></div>
+    <div class="audit-field"><label for="n_alternativas">Alternativas por questão (só leitura óptica; 2026.2: 4)</label>
       <input id="n_alternativas" name="n_alternativas" type="number" min="3" max="5" value="{{ valores.n_alternativas }}"></div>
-    <div class="audit-field"><label for="anuladas">Questões anuladas (números separados por vírgula; deixe vazio se nenhuma)</label>
+    <div class="audit-field"><label for="anuladas">Questões anuladas (só leitura óptica; números separados por vírgula; deixe vazio se nenhuma)</label>
       <input id="anuladas" name="anuladas" type="text" inputmode="numeric" maxlength="200" value="{{ valores.anuladas }}"></div>
     <div class="audit-field"><label for="planilha">Planilha (.xlsx, até 5 MB)</label>
       <input id="planilha" name="planilha" type="file" accept=".xlsx"></div>

@@ -3,7 +3,7 @@
 <main>
   <header class="audit-heading">
     <p class="eyebrow">QUALIDADE · IMPORTAÇÃO</p>
-    <h1>Prévia da importação · {{ registro.semestre }} · {{ registro.turma }}</h1>
+    <h1>Prévia da importação · {{ registro.semestre }}{% if registro.turma %} · {{ registro.turma }}{% endif %}</h1>
     <p><a href="{% url 'qualidade:importar' %}">Nova importação</a></p>
   </header>
   {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
@@ -12,14 +12,20 @@
     <div class="audit-table-wrap"><table>
       <tbody>
         <tr><th scope="row">Estado</th><td>{{ registro.get_estado_display }}</td></tr>
+        {% if registro.tipo == "LEITURA" %}
         <tr><th scope="row">Código da prova</th><td>{{ r.codigo_prova }}</td></tr>
         <tr><th scope="row">Questões / alternativas</th><td>{{ r.n_questoes }} / {{ r.n_alternativas }}</td></tr>
         <tr><th scope="row">Cartões / válidos / com erro</th><td>{{ r.cartoes }} / {{ r.validos }} / {{ r.erros }}</td></tr>
         <tr><th scope="row">Nota média (anuladas já descontadas)</th><td>{{ r.media|default:"—" }}</td></tr>
         <tr><th scope="row">Questões anuladas informadas</th><td>{% if r.anuladas %}{{ r.anuladas|join:", " }}{% else %}nenhuma{% endif %}</td></tr>
+        {% else %}
+        <tr><th scope="row">Tipo</th><td>{{ registro.tipo }}</td></tr>
+        <tr><th scope="row">Notas válidas / com erro</th><td>{{ r.validos }} / {{ r.erros }}</td></tr>
+        <tr><th scope="row">Nota média</th><td>{{ r.media|default:"—" }}</td></tr>
+        {% endif %}
       </tbody>
     </table></div>
-    {% if diverge_anuladas %}<p role="alert">A planilha marca como não válidas: {% if r.sugeridas %}{{ r.sugeridas|join:", " }}{% else %}nenhuma{% endif %}. Isso difere das anuladas informadas. Se estiver errado, cancele e refaça a análise.</p>{% endif %}
+    {% if diverge_anuladas and registro.tipo == "LEITURA" %}<p role="alert">A planilha marca como não válidas: {% if r.sugeridas %}{{ r.sugeridas|join:", " }}{% else %}nenhuma{% endif %}. Isso difere das anuladas informadas. Se estiver errado, cancele e refaça a análise.</p>{% endif %}
   </section>
   {% if r.erros_texto %}<section class="audit-section" aria-label="Erros"><h2>Erros (impedem a confirmação)</h2><ul>{% for e in r.erros_texto %}<li>{{ e }}</li>{% endfor %}</ul></section>{% endif %}
   {% if r.avisos_texto %}<section class="audit-section" aria-label="Avisos"><h2>Avisos</h2><ul>{% for a in r.avisos_texto %}<li>{{ a }}</li>{% endfor %}</ul></section>{% endif %}

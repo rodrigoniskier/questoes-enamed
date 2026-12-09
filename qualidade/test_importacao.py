@@ -14,7 +14,7 @@ from questoes.models import Semestre
 
 from . import importador, leitura
 from .models import AcessoAuditoria
-from .resultados.models import Estudante, ImportacaoRegistro, ProvaAplicada, ResultadoProva
+from .resultados.models import Estudante, ImportacaoRegistro, ProvaAplicada, ResultadoManual, ResultadoProva
 from .resultados.pseudonimo import codigo_cpf, normalizar_cpf
 
 User = get_user_model()
@@ -259,7 +259,7 @@ class ImportacaoViewsTests(ImportacaoTestCase):
         self.assertEqual(ResultadoProva.objects.using("resultados").count(), 3)
         auditorias = AcessoAuditoria.objects.filter(acao="IMPORTAR")
         self.assertEqual(auditorias.count(), 1)
-        self.assertEqual(auditorias.get().filtros, {"semestre": "2026.2", "turma": "P6A"})
+        self.assertEqual(auditorias.get().filtros, {"semestre": "2026.2", "turma": "P6A", "tipo": "LEITURA"})
 
     def test_erro_mostra_mensagem_e_mantem_campos(self):
         self.client.force_login(self.coord)
@@ -278,3 +278,104 @@ class ImportacaoViewsTests(ImportacaoTestCase):
         registro = ImportacaoRegistro.objects.using("resultados").get()
         pagina = self.client.get(reverse("qualidade:importar_previa", args=[registro.pk]))
         self.assertContains(pagina, "difere das anuladas informadas")
+
+
+def planilha_manual(linhas, cabecalho=("Turma", "Nome", "Nota")):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(list(cabecalho))
+    for linha in linhas:
+        ws.append(list(linha))
+    buffer = BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+class NotasManuaisTests(ImportacaoTestCase):
+    def manual(self, linhas, tipo="DESBLOQUEADO", **kw):
+        return importador.criar_previa_manual(
+            "coord", planilha_manual(linhas, **kw), semestre="2026.2", tipo=tipo
+        )
+
+    def test_previa_nao_grava_e_confirma_com_virgula_decimal(self):
+        registro = self.manual(
+            [
+                ("P4B", "Gabriela Mesquita Tavares", "2,48"),
+                (None, None, None),
+                ("P4C", "Thaiane Bezerra Sena", 3),
+            ]
+        )
+        self.assertEqual(
+            (registro.resumo["validos"], registro.resumo["erros"], registro.resumo["media"]), (2, 0, "2.74")
+        )
+        self.assertFalse(ResultadoManual.objects.using("resultados").exists())
+        importador.confirmar(registro.pk, "coord")
+        notas = {
+            m.estudante.nome: m.nota
+            for m in ResultadoManual.objects.using("resultados").select_related("estudante")
+        }
+        self.assertEqual(notas["Gabriela Mesquita Tavares"], Decimal("2.48"))
+        again, criado = importador.confirmar(registro.pk, "coord")
+        self.assertFalse(criado)
+        self.assertEqual(ResultadoManual.objects.using("resultados").count(), 2)
+
+    def test_vincula_por_nome_a_quem_tem_leitura_optica(self):
+        importador.confirmar(self.previa().pk, "coord")
+        registro = self.manual([("P6A", "ANA  teste", "2,0")])
+        self.assertEqual(len(registro.resumo["avisos_texto"]), 1)
+        importador.confirmar(registro.pk, "coord")
+        self.assertEqual(Estudante.objects.using("resultados").count(), 3)  # não criou outro
+        self.assertEqual(ResultadoManual.objects.using("resultados").get().estudante.nome, "Ana Teste")
+
+    def test_erros_de_dados(self):
+        invalidas = [
+            [("P6A", "Fulano de Tal", "abc")],
+            [("P6A", "Fulano de Tal", "3,5")],
+            [("P6A", "Fulano de Tal", "-1")],
+            [("P6A", "", "2")],
+            [("P6A", "Fulano de Tal", "2"), ("P6A", "fulano de tal", "2")],
+        ]
+        for linhas in invalidas:
+            with self.subTest(linhas=linhas):
+                registro = self.manual(linhas) if len(linhas) < 2 or True else None
+                self.assertGreater(registro.resumo["erros"], 0)
+                with self.assertRaises(importador.ImportacaoRecusada):
+                    importador.confirmar(registro.pk, "coord")
+        self.assertFalse(ResultadoManual.objects.using("resultados").exists())
+
+    def test_cabecalho_ausente_tipo_invalido_e_repeticao(self):
+        with self.assertRaises(importador.ImportacaoRecusada):
+            self.manual([("P6A", "Fulano de Tal", "2")], cabecalho=("A", "B", "C"))
+        with self.assertRaises(importador.ImportacaoRecusada):
+            self.manual([("P6A", "Fulano de Tal", "2")], tipo="OUTRO")
+        registro = self.manual([("P6A", "Fulano de Tal", "2")])
+        importador.confirmar(registro.pk, "coord")
+        with self.assertRaises(importador.ImportacaoRecusada):
+            self.manual([("P6A", "Fulano de Tal", "2")])
+        # outra planilha com o mesmo estudante e tipo no semestre: bloqueada na prévia
+        segunda = self.manual([("P6A", "Fulano de Tal", "2,5")])
+        self.assertGreater(segunda.resumo["erros"], 0)
+        # mas o tipo Reposição é independente
+        self.assertEqual(self.manual([("P6A", "Fulano de Tal", "2,5")], tipo="REPOSICAO").resumo["erros"], 0)
+
+    def test_tela_envia_planilha_manual(self):
+        self.client.force_login(self.coord)
+        arquivo = SimpleUploadedFile(
+            "d.xlsx", planilha_manual([("P4B", "Gabriela Mesquita Tavares", "2,48")])
+        )
+        self.client.post(
+            reverse("qualidade:importar"),
+            {
+                "semestre": "2026.2",
+                "tipo": "REPOSICAO",
+                "n_alternativas": "4",
+                "anuladas": "",
+                "planilha": arquivo,
+            },
+        )
+        registro = ImportacaoRegistro.objects.using("resultados").get()
+        url = reverse("qualidade:importar_previa", args=[registro.pk])
+        self.assertContains(self.client.get(url), "REPOSICAO")
+        self.client.post(url, {"acao": "confirmar"})
+        self.assertEqual(ResultadoManual.objects.using("resultados").get().tipo, "REPOSICAO")
+        self.assertTrue(AcessoAuditoria.objects.filter(recurso="notas-manuais").exists())

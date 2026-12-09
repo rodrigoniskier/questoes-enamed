@@ -45,3 +45,23 @@ def codigo_cpf(cpf):
         raise ImproperlyConfigured("Configure QUALIDADE_PSEUDONIMO_KEY com pelo menos 32 caracteres.")
     resumo = hmac.new(chave.encode(), ("cpf:" + normalizar_cpf(cpf)).encode(), hashlib.sha256)
     return resumo.hexdigest()[:16]
+
+
+def normalizar_nome(valor):
+    """Nome sem acentos, em minúsculas e com espaços simples, para comparar cadastros."""
+    import unicodedata
+
+    base = unicodedata.normalize("NFKD", str(valor or ""))
+    sem_acento = "".join(c for c in base if not unicodedata.combining(c))
+    return " ".join(sem_acento.casefold().split())
+
+
+def codigo_nome(nome):
+    """Código provisório de quem só tem nome (sem CPF nem RGM). Domínio separado dos demais."""
+    chave = getattr(settings, "QUALIDADE_PSEUDONIMO_KEY", "")
+    if len(chave) < 32:
+        raise ImproperlyConfigured("Configure QUALIDADE_PSEUDONIMO_KEY com pelo menos 32 caracteres.")
+    normal = normalizar_nome(nome)
+    if len(normal) < 5:
+        raise ValueError("Nome inválido.")
+    return hmac.new(chave.encode(), ("nome:" + normal).encode(), hashlib.sha256).hexdigest()[:16]
