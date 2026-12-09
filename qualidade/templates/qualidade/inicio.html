@@ -25,6 +25,7 @@
     <p><a href="{% url 'qualidade:blueprint' %}">Previsto × observado (blueprint)</a></p>
     <p><a href="{% url 'qualidade:resultados' %}">Resultados por componente, competência e turma</a> · <a href="{% url 'qualidade:evolucao' %}">Evolução entre semestres</a></p>
     {% if perms.qualidade.gerenciar_configuracao %}<p><a href="{% url 'qualidade:catalogo' %}">Catálogos da matriz</a> · <a href="{% url 'qualidade:configuracao_prova' %}">Parâmetros da prova</a></p>{% endif %}
+    {% if perms.qualidade.exportar_agregado %}<p><a href="{% url 'qualidade:relatorio' %}">Exportar relatório (Excel, Word, PDF)</a></p>{% endif %}
     <p><a href="{% url 'qualidade:lacunas' %}">O que falta definir no semestre</a></p>
     <p><a href="{% url 'qualidade:desenvolvimento' %}">Plano de desenvolvimento docente</a></p>
     {% if perms.qualidade.exportar_identificado and perms.qualidade.ver_dados_identificados %}<p><a href="{% url 'qualidade:exportar_notas' %}">Exportar notas identificadas</a></p>{% endif %}

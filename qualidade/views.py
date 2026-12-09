@@ -26,6 +26,8 @@ from . import (
     lacunas,
     leitura,
     psicometria,
+    relatorio,
+    relatorio_arquivos,
     services,
 )
 from .auditoria import registrar_acesso
@@ -1019,3 +1021,54 @@ def lacunas_painel(request):
             "pode_configurar": request.user.has_perm("qualidade.gerenciar_configuracao"),
         },
     )
+
+
+@_protegida("qualidade.exportar_agregado")
+def relatorio_exportar(request):
+    """Relatório do semestre (completo ou por seções) em xlsx, docx ou pdf; só dados agregados."""
+    semestre, nome = _semestre_escolhido(request)
+    if request.method == "POST":
+        semestre = Semestre.objects.filter(nome=request.POST.get("semestre", "")).first()
+    if request.method != "POST" or semestre is None:
+        return render(
+            request,
+            "qualidade/relatorio.html",
+            {
+                "semestre": semestre,
+                "semestres": Semestre.objects.all(),
+                "semestre_invalido": request.method == "POST" or (bool(nome) and semestre is None),
+                "secoes": [(k, v[0]) for k, v in relatorio.SECOES.items()],
+                "formatos": list(relatorio_arquivos.FORMATOS),
+            },
+            status=404 if request.method == "POST" else 200,
+        )
+    formato = request.POST.get("formato", "")
+    chaves = (
+        list(relatorio.SECOES) if request.POST.get("escopo") == "completo" else request.POST.getlist("secoes")
+    )
+    if formato not in relatorio_arquivos.FORMATOS or not chaves or not set(chaves) <= set(relatorio.SECOES):
+        messages.error(request, "Escolha o formato e ao menos uma seção, ou o relatório completo.")
+        return redirect(f"{reverse('qualidade:relatorio')}?semestre={semestre.nome}")
+    try:
+        dados = relatorio.montar(semestre, chaves, banco_privado_ok=_banco_privado_disponivel())
+        conteudo = relatorio_arquivos.GERADORES[formato](dados)
+    except Exception:
+        logger.exception("Falha ao gerar o relatório %s do semestre %s", formato, semestre.nome)
+        messages.error(request, "Não foi possível gerar o relatório. Nada foi exportado; tente novamente.")
+        return redirect(f"{reverse('qualidade:relatorio')}?semestre={semestre.nome}")
+    registrar_acesso(
+        request.user,
+        AcessoAuditoria.Acao.EXPORTAR_AGREGADO,
+        "relatorio",
+        {
+            "semestre": semestre.nome,
+            "formato": formato,
+            "secoes": "completo" if dados["completo"] else ",".join(sorted(chaves)),
+        },
+    )
+    arquivo = re.sub(r"[^0-9A-Za-z._-]", "_", semestre.nome)
+    sufixo = "completo" if dados["completo"] else "parcial"
+    resposta = HttpResponse(conteudo, content_type=relatorio_arquivos.FORMATOS[formato])
+    resposta["Content-Disposition"] = f'attachment; filename="relatorio-{arquivo}-{sufixo}.{formato}"'
+    resposta["Cache-Control"] = "no-store"
+    return resposta

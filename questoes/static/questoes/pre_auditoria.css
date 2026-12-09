@@ -113,3 +113,5 @@
 .audit-table-wrap { overflow-x: auto; max-width: 100%; }
 .audit-table-wrap table { width: 100%; border-collapse: collapse; }
 .audit-table-wrap th, .audit-table-wrap td { padding: 6px 8px; text-align: left; vertical-align: top; }
+.audit-field .audit-opcao { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--ink); }
+.audit-field .audit-opcao input { width: auto; min-height: 0; flex: none; }

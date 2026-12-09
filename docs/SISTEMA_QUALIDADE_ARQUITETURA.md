@@ -341,3 +341,12 @@ validação clínica dos itens.
 - Estudante anonimizado sai do vínculo por nome das notas manuais; se o mesmo estudante for importado depois, o cadastro anonimizado é reaproveitado e o nome continua apagado.
 - O comando não está agendado; rodar periodicamente é decisão de implantação. Anonimização não se desfaz.
 - A tela "O que falta definir no semestre" lista, só em leitura, faixas psicométricas, metas, parâmetros da prova, prazos, catálogos vazios e provas importadas sem prova gerada correspondente, separando pendências obrigatórias das opcionais. Se o banco de resultados falhar, a tela omite essa verificação em vez de quebrar.
+
+## Decisões do PR 13 (relatórios em xlsx, docx e pdf)
+
+- Um único relatório do semestre, dividido em nove seções independentes (elaboração, check list, classificação, psicometria, blueprint, resultados, evolução, plano docente, lacunas). Dá para exportar tudo (completo) ou só as seções marcadas (parcial), em Excel, Word ou PDF. O CSV de cada painel continua existindo.
+- O conteúdo é só agregado: não há nome, matrícula nem resposta individual. A exportação exige a permissão de exportar agregado (inclui o NDE) e é auditada com semestre, formato e seções, sem dado pessoal. A exportação identificada de notas continua separada, com dupla permissão.
+- Seção sem dados (por exemplo, psicometria sem faixas, ou banco de resultados indisponível) sai com um aviso, não com números inventados. Falha ao gerar o arquivo não grava nem audita nada e devolve uma mensagem clara.
+- Textos digitados por pessoas (títulos de ações, por exemplo) são neutralizados contra injeção de fórmulas no Excel e escapados no PDF.
+- Novas dependências: `python-docx` e `reportlab` (fixadas em `requirements.txt`; `pip-audit` sem vulnerabilidades conhecidas). Instalar com `pip install -r requirements.txt` antes de recarregar o app.
+- Limites: o PDF usa a fonte padrão, sem gráficos; o relatório é de tabelas e avisos. Não há modelo institucional (cabeçalho, logotipo, assinatura): isso depende de a coordenação definir o padrão.
