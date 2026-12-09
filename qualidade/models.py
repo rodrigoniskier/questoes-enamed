@@ -86,3 +86,60 @@ class PrazoEnvio(models.Model):
 
     def __str__(self):
         return f"{self.semestre} · {self.get_tipo_display()} · {self.data_limite:%d/%m/%Y}"
+
+
+class CriterioChecklist(models.Model):
+    """Critério do Check List técnico-pedagógico (Apêndice B do Manual)."""
+
+    class Aplicacao(models.TextChoices):
+        TODOS = "TODOS", "Todos os itens"
+        UNICA = "UNICA", "Resposta única"
+        MULTIPLA = "MULTIPLA", "Resposta múltipla"
+        ASSERCAO = "ASSERCAO", "Asserção-razão"
+
+    numero = models.PositiveSmallIntegerField(unique=True)
+    aplicacao = models.CharField(max_length=10, choices=Aplicacao.choices)
+    texto = models.TextField()
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["numero"]
+        verbose_name = "critério do check list"
+        verbose_name_plural = "critérios do check list"
+
+    def __str__(self):
+        return f"{self.numero}. {self.texto[:60]}"
+
+
+class AvaliacaoChecklist(models.Model):
+    """Resposta do NAPED a um critério para uma questão (uma por questão e critério)."""
+
+    class Situacao(models.TextChoices):
+        ATENDE = "ATENDE", "Atende"
+        NAO_ATENDE = "NAO_ATENDE", "Não atende"
+        NAO_SE_APLICA = "NAO_SE_APLICA", "Não se aplica"
+
+    questao = models.ForeignKey("questoes.Questao", on_delete=models.CASCADE, related_name="+")
+    criterio = models.ForeignKey(CriterioChecklist, on_delete=models.PROTECT, related_name="avaliacoes")
+    situacao = models.CharField(max_length=14, choices=Situacao.choices)
+    avaliador = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
+    )
+    atualizada_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["questao", "criterio"], name="checklist_unico")]
+
+
+class ObservacaoNaped(models.Model):
+    """Observação interna do NAPED; nunca é exibida a quem não tem `ver_observacoes_naped`."""
+
+    questao = models.ForeignKey("questoes.Questao", on_delete=models.CASCADE, related_name="+")
+    texto = models.TextField(max_length=5000)
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
+    )
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criada_em", "-pk"]

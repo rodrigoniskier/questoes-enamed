@@ -19,6 +19,7 @@
     <h2>Estado do sistema</h2>
     <p>Banco de resultados dos estudantes: <strong>{% if banco_privado_ok %}disponível{% else %}indisponível; verifique o log e a configuração{% endif %}</strong>.</p>
     <p><a href="{% url 'qualidade:elaboracao' %}">Elaboração e revisão de questões</a></p>
+    {% if perms.qualidade.gerenciar_classificacao %}<p><a href="{% url 'qualidade:checklist_lista' %}">Check list técnico-pedagógico (NAPED)</a></p>{% endif %}
     <p>Em construção: importação da leitura óptica, análise psicométrica, classificação das questões e painéis.</p>
   </section>
 </main>

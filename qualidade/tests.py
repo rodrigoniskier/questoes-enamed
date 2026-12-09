@@ -11,7 +11,7 @@ from questoes.models import ComponenteCurricular, Periodo, Questao, Semestre
 
 from . import services
 from .auditoria import registrar_acesso
-from .models import AcessoAuditoria, PrazoEnvio
+from .models import AcessoAuditoria, AvaliacaoChecklist, CriterioChecklist, ObservacaoNaped, PrazoEnvio
 from .permissoes import PERFIS, criar_perfis
 from .resultados.models import Estudante
 from .resultados.pseudonimo import codigo_estudante, normalizar_matricula
@@ -340,3 +340,93 @@ class ElaboracaoTests(TestCase):
 
         with self.assertRaises(IntegrityError), transaction.atomic():
             PrazoEnvio.objects.create(semestre=self.semestre, tipo="INTEGRADA", data_limite=date(2099, 4, 1))
+
+
+class ChecklistTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        semestre = Semestre.objects.create(nome="2097.1")
+        periodo = Periodo.objects.create(nome="4P", semestre=semestre)
+        componente = ComponenteCurricular.objects.create(nome="Clínica", periodo=periodo)
+        cls.unica = Questao.objects.create(
+            professor_nome="P",
+            professor_email="p@example.com",
+            componente=componente,
+            enunciado="E",
+            justificativa="J",
+            tipo_questao="RESPOSTA_UNICA",
+        )
+        cls.multipla = Questao.objects.create(
+            professor_nome="P",
+            professor_email="p@example.com",
+            componente=componente,
+            enunciado="E",
+            justificativa="J",
+            tipo_questao="MULTIPLA_ESCOLHA",
+        )
+
+    def entrar(self, grupo, nome):
+        usuario = User.objects.create_user(nome, password="senha-de-teste-123", is_staff=True)
+        usuario.groups.add(Group.objects.get(name=grupo))
+        self.client.force_login(usuario)
+        return usuario
+
+    def test_catalogo_semeado_com_22_criterios(self):
+        self.assertEqual(CriterioChecklist.objects.count(), 22)
+
+    def test_criterios_aplicaveis_dependem_do_tipo(self):
+        unica = {c.numero for c in services.criterios_aplicaveis(self.unica)}
+        multipla = {c.numero for c in services.criterios_aplicaveis(self.multipla)}
+        self.assertEqual(unica, set(range(1, 17)))
+        self.assertEqual(multipla, set(range(1, 14)) | {17, 18, 19})
+
+    def test_salvar_e_atualizar_sem_duplicar(self):
+        usuario = User.objects.create_user("u", password="senha-de-teste-123")
+        services.salvar_checklist(self.unica, usuario, {1: "ATENDE", 2: "NAO_ATENDE"})
+        services.salvar_checklist(self.unica, usuario, {2: "ATENDE"})
+        self.assertEqual(AvaliacaoChecklist.objects.filter(questao=self.unica).count(), 2)
+        self.assertEqual(
+            AvaliacaoChecklist.objects.get(questao=self.unica, criterio__numero=2).situacao, "ATENDE"
+        )
+
+    def test_entrada_invalida_nao_grava_nada(self):
+        from django.core.exceptions import ValidationError
+
+        usuario = User.objects.create_user("u", password="senha-de-teste-123")
+        for respostas in ({1: "ATENDE", 17: "ATENDE"}, {1: "ATENDE", 2: "TALVEZ"}):
+            with self.assertRaises(ValidationError):
+                services.salvar_checklist(self.unica, usuario, respostas, "obs")
+        self.assertFalse(AvaliacaoChecklist.objects.exists())
+        self.assertFalse(ObservacaoNaped.objects.exists())
+
+    def test_nde_nao_acessa_o_checklist(self):
+        self.entrar("NDE", "nde")
+        self.assertEqual(self.client.get(reverse("qualidade:checklist_lista")).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("qualidade:checklist_questao", args=[self.unica.pk])).status_code, 403
+        )
+
+    def test_naped_salva_pela_tela_e_ve_observacao(self):
+        self.entrar("NAPED", "naped")
+        url = reverse("qualidade:checklist_questao", args=[self.unica.pk])
+        resposta = self.client.post(url, {"c1": "ATENDE", "c999": "ATENDE", "observacao": "Rever imagem"})
+        self.assertRedirects(resposta, url)
+        self.assertEqual(AvaliacaoChecklist.objects.filter(questao=self.unica).count(), 1)
+        self.assertContains(self.client.get(url), "Rever imagem")
+
+    def test_observacao_so_para_quem_tem_permissao(self):
+        ObservacaoNaped.objects.create(questao=self.unica, texto="Segredo do NAPED")
+        usuario = self.entrar("NAPED", "naped")
+        usuario.groups.clear()
+        usuario.user_permissions.add(Permission.objects.get(codename="gerenciar_classificacao"))
+        url = reverse("qualidade:checklist_questao", args=[self.unica.pk])
+        self.assertNotContains(self.client.get(url), "Segredo do NAPED")
+        self.client.post(url, {"c1": "ATENDE", "observacao": "tentativa"})
+        self.assertFalse(ObservacaoNaped.objects.filter(texto="tentativa").exists())
+
+    def test_resumo_agregado(self):
+        usuario = User.objects.create_user("u", password="senha-de-teste-123")
+        services.salvar_checklist(self.unica, usuario, {1: "ATENDE"})
+        services.salvar_checklist(self.multipla, usuario, {1: "NAO_ATENDE", 17: "NAO_SE_APLICA"})
+        linha = services.resumo_checklist(self.unica.componente.periodo.semestre)[0]
+        self.assertEqual((linha["atende"], linha["nao_atende"], linha["pct_atende"]), (1, 1, 50.0))

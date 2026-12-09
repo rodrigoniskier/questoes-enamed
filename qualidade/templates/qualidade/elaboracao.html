@@ -43,6 +43,13 @@
     </table></div>
     <p>Ajustes encaminhados: <strong>{{ dados.encaminhados.reenviadas }}</strong> de {{ dados.encaminhados.com_orientacao }} questões com orientação ({{ dados.encaminhados.pct }}%). Conta questões reenviadas depois de receber “aprovada com sugestões” ou “precisa de revisões”.</p>
   </section>
+  <section class="audit-section" aria-labelledby="h-chk">
+    <h2 id="h-chk">Check list técnico-pedagógico (NAPED)</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Critério</th><th scope="col">Atende</th><th scope="col">Não atende</th><th scope="col">% atende</th></tr></thead>
+      <tbody>{% for c in dados.checklist %}<tr><th scope="row">{{ c.numero }}. {{ c.texto|truncatechars:90 }}</th><td>{{ c.atende }}</td><td>{{ c.nao_atende }}</td><td>{% if c.pct_atende is None %}—{% else %}{{ c.pct_atende }}%{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
   {% endif %}
 </main>
 {% endblock %}

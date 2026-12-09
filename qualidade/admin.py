@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AcessoAuditoria, PrazoEnvio
+from .models import AcessoAuditoria, CriterioChecklist, PrazoEnvio
 
 
 @admin.register(AcessoAuditoria)
@@ -39,3 +39,24 @@ class PrazoEnvioAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.has_perm("qualidade.gerenciar_configuracao")
+
+
+@admin.register(CriterioChecklist)
+class CriterioChecklistAdmin(admin.ModelAdmin):
+    list_display = ("numero", "aplicacao", "ativo")
+    list_filter = ("aplicacao", "ativo")
+
+    def has_module_permission(self, request):
+        return request.user.has_perm("qualidade.gerenciar_configuracao")
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
