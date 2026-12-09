@@ -360,3 +360,11 @@ validação clínica dos itens.
 - Sem faixas da psicometria, não há dificuldade observada, dispersão nem médias por dimensão: o painel avisa em vez de inventar. Metas só aparecem quando definidas. Provas ou turmas abaixo do mínimo de estudantes configurado geram aviso de cautela.
 - `desempenho.itens_vinculados` passou a concentrar a leitura das questões vinculadas ao banco, usada tanto pelas médias por dimensão quanto pelo painel.
 - Limites: não é um construtor livre de painéis; os gráficos são os definidos aqui. Depende de JavaScript (há `noscript` apontando para as tabelas e o relatório). Os gráficos ainda não entram no PDF e no Word (próximo PR).
+
+## Decisões do PR 15 (gráficos nos relatórios)
+
+- O relatório ganhou a seção "Gráficos", com os mesmos gráficos do painel interativo, em imagem PNG dentro do PDF, do Word e do Excel (aba "Gráficos"). Entra no relatório completo e pode ser escolhida no parcial. Gráficos específicos de prova (dificuldade, Bloom, dispersão) saem para cada prova importada do semestre.
+- Os gráficos são desenhados no servidor com o Pillow e a fonte Vera que já acompanha o `reportlab`, a partir da mesma especificação usada pelo painel (`graficos.py`). Não foi adicionada nenhuma dependência (o matplotlib exigiria cerca de 100 MB a mais no servidor, e a fonte embutida do Pillow não tem acentuação).
+- Acessibilidade e impressão: as séries usam hachuras diferentes e os valores ficam escritos nas barras; cada imagem no Word tem texto alternativo, e a tabela equivalente continua nas seções do relatório.
+- Seção sem dados traz aviso. Se um gráfico falhar ao ser desenhado, o relatório sai assim mesmo, com uma nota apontando para a tabela correspondente.
+- Limites: os gráficos do relatório são estáticos (sem interação); o desenho é mais simples que o de uma biblioteca gráfica (sem animação, sem rótulos que evitam sobreposição em dispersões muito densas: rótulos só nos pontos com alerta, até 25).

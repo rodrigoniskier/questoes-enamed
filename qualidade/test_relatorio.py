@@ -1,6 +1,7 @@
 """Relatório em xlsx, docx e pdf: conteúdo, seções parciais, permissões, segurança e auditoria."""
 
 from io import BytesIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -164,3 +165,92 @@ class PermissoesEAuditoriaTests(RelatorioBase):
         pagina = self.client.get(reverse(URL), {"semestre": "2097.1"})
         for esperado in ("Relatório completo", "Excel", "Word", "PDF", "Previsto × observado"):
             self.assertContains(pagina, esperado)
+
+
+class GraficosNoRelatorioTests(RelatorioBase):
+    def _png_valido(self, dados):
+        from PIL import Image
+
+        with Image.open(BytesIO(dados)) as img:
+            self.assertEqual(img.format, "PNG")
+            self.assertEqual(img.width, 1500)
+            self.assertGreater(img.height, 200)
+
+    def test_secao_graficos_tem_imagens_png_validas(self):
+        secao = relatorio.montar(self.semestre, ["graficos"])["secoes"][0]
+        self.assertGreaterEqual(len(secao["imagens"]), 6)
+        for imagem in secao["imagens"]:
+            self._png_valido(imagem["png"])
+            self.assertTrue(imagem["descricao"])
+
+    def test_cada_tipo_de_grafico_e_desenhado_mesmo_com_valores_ausentes(self):
+        from . import graficos, relatorio_imagens
+
+        base = {"id": "x", "titulo": "t", "descricao": "d", "horizontal": False, "tabela": {}, "detalhes": {}}
+        barras = {
+            **base,
+            "tipo": "barras",
+            "rotulos": ["Um rótulo bem comprido que precisa quebrar linha", "B"],
+            "series": [{"nome": "S", "valores": [None, 0.5]}],
+            "eixo": {"min": 0, "max": 1, "titulo": "p"},
+        }
+        linhas = {**barras, "tipo": "linhas", "series": [{"nome": "S", "valores": [None, None]}]}
+        horizontal = {
+            **barras,
+            "horizontal": True,
+            "rotulos": [f"Item {i}" for i in range(60)],
+            "series": [{"nome": "S", "valores": [0.1] * 60}],
+        }
+        dispersao = {
+            **base,
+            "tipo": "dispersao",
+            "rotulos": [],
+            "series": [{"nome": "a", "pontos": []}, {"nome": "b", "pontos": []}],
+            "eixo": {"min": -1, "max": 1, "titulo": "r", "x": {"min": 0, "max": 1, "titulo": "p"}},
+        }
+        for spec in (barras, linhas, horizontal, dispersao):
+            self._png_valido(relatorio_imagens.desenhar(spec))
+        self.assertTrue(graficos.dados(self.semestre)["graficos"])
+
+    def test_grafico_sem_dados_e_recusado(self):
+        from . import relatorio_imagens
+
+        with self.assertRaises(ValueError):
+            relatorio_imagens.desenhar(
+                {"tipo": "barras", "rotulos": [], "series": [], "eixo": {}, "horizontal": False}
+            )
+
+    def test_docx_e_pdf_e_xlsx_trazem_as_imagens(self):
+        self.entrar()
+        docx = Document(BytesIO(self.baixar("docx", escopo="parcial", secoes=["graficos"]).content))
+        self.assertGreaterEqual(len(docx.inline_shapes), 6)
+        alt = docx.inline_shapes[0]._inline.docPr.get("descr")
+        self.assertTrue(alt)
+        pdf = self.baixar("pdf", escopo="parcial", secoes=["graficos"]).content
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf), 50_000)
+        wb = load_workbook(BytesIO(self.baixar("xlsx", escopo="parcial", secoes=["graficos"]).content))
+        self.assertGreaterEqual(len(wb["Gráficos"]._images), 6)
+
+    def test_falha_em_um_grafico_nao_derruba_o_relatorio(self):
+        from . import relatorio_imagens
+
+        original = relatorio_imagens.desenhar
+        chamadas = []
+
+        def falha_na_primeira(spec):
+            chamadas.append(spec["id"])
+            if len(chamadas) == 1:
+                raise RuntimeError("boom")
+            return original(spec)
+
+        with mock.patch("qualidade.relatorio_imagens.desenhar", side_effect=falha_na_primeira):
+            secao = relatorio.montar(self.semestre, ["graficos"])["secoes"][0]
+        self.assertTrue(any("Não foi possível desenhar" in n for n in secao["notas"]))
+        self.assertGreaterEqual(len(secao["imagens"]), 5)
+
+    def test_sem_dados_a_secao_avisa(self):
+        vazio = Semestre.objects.create(nome="2097.9")
+        secao = relatorio.montar(vazio, ["graficos"])["secoes"][0]
+        self.assertEqual(secao["imagens"], [])
+        self.assertTrue(secao["notas"])

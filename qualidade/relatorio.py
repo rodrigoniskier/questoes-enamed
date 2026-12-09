@@ -10,7 +10,7 @@ from datetime import date
 from django.db import DatabaseError
 from django.utils import timezone
 
-from . import blueprint, desempenho, lacunas, psicometria, services
+from . import blueprint, desempenho, graficos, lacunas, psicometria, relatorio_imagens, services
 from .models import AcaoDesenvolvimento, ConfiguracaoPsicometria
 
 logger = logging.getLogger(__name__)
@@ -33,8 +33,14 @@ def _tabela(titulo, colunas, linhas):
     return {"titulo": titulo, "colunas": colunas, "linhas": linhas}
 
 
-def _secao(chave, titulo, notas=None, tabelas=None):
-    return {"chave": chave, "titulo": titulo, "notas": notas or [], "tabelas": tabelas or []}
+def _secao(chave, titulo, notas=None, tabelas=None, imagens=None):
+    return {
+        "chave": chave,
+        "titulo": titulo,
+        "notas": notas or [],
+        "tabelas": tabelas or [],
+        "imagens": imagens or [],
+    }
 
 
 def _data(valor):
@@ -346,6 +352,33 @@ def _evolucao(semestre=None, banco_privado_ok=True, **_):
     )
 
 
+PROVA_ESPECIFICOS = ("dificuldade", "bloom", "dispersao")
+
+
+def _graficos(semestre, banco_privado_ok=True, **_):
+    """Os mesmos gráficos do painel, desenhados como imagem. Uma falha não derruba o relatório."""
+    titulo = "Gráficos"
+    dados = graficos.dados(semestre, "", banco_privado_ok=banco_privado_ok)
+    specs, notas = list(dados["graficos"]), list(dados["avisos"])
+    for prova in dados["provas"][1:]:
+        extra = graficos.dados(semestre, prova["codigo"], banco_privado_ok=banco_privado_ok)
+        specs.extend(g for g in extra["graficos"] if g["id"] in PROVA_ESPECIFICOS)
+    imagens = []
+    for spec in specs:
+        try:
+            png = relatorio_imagens.desenhar(spec)
+        except Exception:
+            logger.exception("Falha ao desenhar o gráfico %s", spec["id"])
+            notas.append(
+                f"Não foi possível desenhar o gráfico «{spec['titulo']}»; use a tabela correspondente."
+            )
+            continue
+        imagens.append({"titulo": spec["titulo"], "descricao": spec["descricao"], "png": png})
+    if not imagens:
+        notas.append("Ainda não há dados suficientes para gráficos neste semestre.")
+    return _secao("graficos", titulo, notas, imagens=imagens)
+
+
 def _plano(semestre, **_):
     acoes = AcaoDesenvolvimento.objects.filter(semestre=semestre)
     tabela = _tabela(
@@ -399,6 +432,7 @@ SECOES = {
     "blueprint": ("Previsto × observado (blueprint)", _blueprint),
     "resultados": ("Resultados por componente, competência e turma", _resultados),
     "evolucao": ("Evolução entre semestres", _evolucao),
+    "graficos": ("Gráficos", _graficos),
     "plano": ("Plano de desenvolvimento docente", _plano),
     "lacunas": ("O que falta definir", _lacunas),
 }

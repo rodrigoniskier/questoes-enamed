@@ -44,6 +44,7 @@ def _nome_aba(titulo, usados):
 
 def gerar_xlsx(rel):
     from openpyxl import Workbook
+    from openpyxl.drawing.image import Image as ExcelImage
     from openpyxl.styles import Alignment, Font
     from openpyxl.utils import get_column_letter
 
@@ -70,6 +71,16 @@ def gerar_xlsx(rel):
         for nota in secao["notas"]:
             ws.append([_seguro(nota)])
         larguras = {}
+        for imagem in secao.get("imagens", []):
+            ws.append([])
+            ws.append([imagem["titulo"]])
+            ws.cell(ws.max_row, 1).font = Font(bold=True)
+            figura = ExcelImage(BytesIO(imagem["png"]))
+            figura.width, figura.height = 900, round(900 * figura.height / figura.width)
+            ws.add_image(figura, f"A{ws.max_row + 1}")
+            ws.append([imagem["descricao"]])
+            for _ in range(figura.height // 20 + 1):
+                ws.append([])
         for tabela in secao["tabelas"]:
             ws.append([])
             ws.append([tabela["titulo"]])
@@ -123,6 +134,11 @@ def gerar_docx(rel):
         doc.add_heading(secao["titulo"], level=1)
         for nota in secao["notas"]:
             doc.add_paragraph(nota)
+        for imagem in secao.get("imagens", []):
+            doc.add_heading(imagem["titulo"], level=2).paragraph_format.keep_with_next = True
+            doc.add_paragraph(imagem["descricao"]).paragraph_format.keep_with_next = True
+            figura = doc.add_picture(BytesIO(imagem["png"]), width=Cm(24))
+            figura._inline.docPr.set("descr", f"{imagem['titulo']}. {imagem['descricao']}")
         for tabela in secao["tabelas"]:
             doc.add_heading(tabela["titulo"], level=2)
             ncols = len(tabela["colunas"])
@@ -150,11 +166,20 @@ def gerar_docx(rel):
 
 # ---------------------------------------------------------------- pdf
 def gerar_pdf(rel):
+    from PIL import Image as PILImage
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import (
+        Image,
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
 
     buffer = BytesIO()
     pagina = landscape(A4)
@@ -194,6 +219,22 @@ def gerar_pdf(rel):
         historia.append(p(secao["titulo"], estilos["Heading1"]))
         for nota in secao["notas"]:
             historia.append(p(nota, estilos["BodyText"]))
+        for imagem in secao.get("imagens", []):
+            with PILImage.open(BytesIO(imagem["png"])) as aberta:
+                larg_px, alt_px = aberta.size
+            altura_max = pagina[1] - 4.5 * cm
+            largura_img = min(largura_util, altura_max * larg_px / alt_px)
+            figura = Image(BytesIO(imagem["png"]), width=largura_img, height=largura_img * alt_px / larg_px)
+            historia.append(
+                KeepTogether(
+                    [
+                        Spacer(1, 4),
+                        p(imagem["titulo"], estilos["Heading3"]),
+                        p(imagem["descricao"], estilos["BodyText"]),
+                        figura,
+                    ]
+                )
+            )
         for tabela in secao["tabelas"]:
             historia.append(Spacer(1, 4))
             historia.append(p(tabela["titulo"], estilos["Heading3"]))
