@@ -1,4 +1,6 @@
 import csv
+import logging
+import re
 
 from django.conf import settings
 from django.contrib import messages
@@ -13,10 +15,14 @@ from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import classificacao, services
+from . import classificacao, importador, leitura, services
 from .auditoria import registrar_acesso
+from .importador import ImportacaoRecusada
 from .models import AcessoAuditoria, AvaliacaoChecklist, ClassificacaoQuestao, ItemMatriz, ObservacaoNaped
+from .resultados.models import ImportacaoRegistro
 from .routers import ALIAS_PRIVADO
+
+logger = logging.getLogger(__name__)
 
 
 def _protegida(permissao):
@@ -266,3 +272,103 @@ def _numero(valor):
         return int(valor)
     except (TypeError, ValueError):
         return None
+
+
+def _numeros_anuladas(texto):
+    numeros = set()
+    for parte in re.split(r"[,\s;]+", (texto or "").strip()):
+        if not parte:
+            continue
+        if not parte.isdigit() or not 1 <= int(parte) <= 100:
+            raise ImportacaoRecusada("Questões anuladas: informe números de 1 a 100 separados por vírgula.")
+        numeros.add(int(parte))
+    return numeros
+
+
+@_protegida("qualidade.administrar_importacoes")
+def importar(request):
+    erro = ""
+    valores = {"semestre": "", "anuladas": "", "n_alternativas": "4"}
+    semestres = Semestre.objects.all()
+    if request.method == "POST":
+        valores = {
+            "semestre": request.POST.get("semestre", ""),
+            "anuladas": request.POST.get("anuladas", ""),
+            "n_alternativas": request.POST.get("n_alternativas", "4"),
+        }
+        arquivo = request.FILES.get("planilha")
+        try:
+            if not semestres.filter(nome=valores["semestre"]).exists():
+                raise ImportacaoRecusada("Escolha um semestre válido.")
+            if arquivo is None:
+                raise ImportacaoRecusada("Escolha a planilha .xlsx.")
+            if arquivo.size > leitura.LIMITE_BYTES:
+                raise ImportacaoRecusada("O arquivo excede 5 MB.")
+            n_alt = _numero(valores["n_alternativas"])
+            if n_alt is None:
+                raise ImportacaoRecusada("Informe o número de alternativas.")
+            registro = importador.criar_previa(
+                request.user.get_username(),
+                arquivo.read(),
+                semestre=valores["semestre"],
+                anuladas=_numeros_anuladas(valores["anuladas"]),
+                n_alternativas=n_alt,
+            )
+        except ImportacaoRecusada as exc:
+            erro = str(exc)
+        except Exception:
+            logger.exception("Falha inesperada na pré-análise da importação")
+            erro = "Não foi possível analisar a planilha. Nada foi gravado."
+        else:
+            return redirect("qualidade:importar_previa", pk=registro.pk)
+    return render(
+        request,
+        "qualidade/importar.html",
+        {
+            "erro": erro,
+            "valores": valores,
+            "semestres": semestres,
+            "ativo": Semestre.objects.filter(ativo=True).first(),
+        },
+    )
+
+
+@_protegida("qualidade.administrar_importacoes")
+def importar_previa(request, pk):
+    registro = get_object_or_404(ImportacaoRegistro.objects.using(importador.ALIAS), pk=pk)
+    erro = ""
+    if request.method == "POST":
+        if request.POST.get("acao") == "cancelar":
+            importador.cancelar(pk)
+            messages.success(request, "Importação cancelada. Nada foi gravado.")
+            return redirect("qualidade:importar")
+        try:
+            registro, criado = importador.confirmar(pk, request.user.get_username())
+        except ImportacaoRecusada as exc:
+            erro = str(exc)
+        except Exception:
+            logger.exception("Falha ao confirmar a importação %s", pk)
+            erro = "Não foi possível gravar a importação. Nada foi gravado; tente novamente."
+        else:
+            if criado:
+                registrar_acesso(
+                    request.user,
+                    AcessoAuditoria.Acao.IMPORTAR,
+                    "leitura-optica",
+                    {"semestre": registro.semestre, "turma": registro.turma},
+                )
+            messages.success(request, "Importação confirmada.")
+            return redirect("qualidade:importar_previa", pk=pk)
+        registro = ImportacaoRegistro.objects.using(importador.ALIAS).get(pk=pk)
+    r = registro.resumo
+    return render(
+        request,
+        "qualidade/importar_previa.html",
+        {
+            "registro": registro,
+            "r": r,
+            "erro": erro,
+            "diverge_anuladas": sorted(r.get("sugeridas", [])) != sorted(r.get("anuladas", [])),
+            "pode_confirmar": registro.estado == "PREVIA" and not r.get("erros"),
+        },
+    )

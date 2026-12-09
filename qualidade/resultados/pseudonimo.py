@@ -21,3 +21,27 @@ def codigo_estudante(matricula):
         raise ImproperlyConfigured("Configure QUALIDADE_PSEUDONIMO_KEY com pelo menos 32 caracteres.")
     resumo = hmac.new(chave.encode(), normalizar_matricula(matricula).encode(), hashlib.sha256)
     return resumo.hexdigest()[:16]
+
+
+def normalizar_cpf(valor):
+    """Devolve os 11 dígitos de um CPF válido (dígitos verificadores conferidos); senão ValueError."""
+    digitos = re.sub(r"\D", "", str(valor or ""))
+    if len(digitos) < 11 and digitos:
+        digitos = digitos.zfill(11)  # planilhas que perderam os zeros à esquerda
+    if len(digitos) != 11 or len(set(digitos)) == 1:
+        raise ValueError("CPF inválido.")
+    for tamanho in (9, 10):
+        soma = sum(int(d) * (tamanho + 1 - i) for i, d in enumerate(digitos[:tamanho]))
+        verificador = (soma * 10 % 11) % 10
+        if verificador != int(digitos[tamanho]):
+            raise ValueError("CPF inválido.")
+    return digitos
+
+
+def codigo_cpf(cpf):
+    """Código pseudonimizado do CPF (mesma chave, domínio separado do código da matrícula)."""
+    chave = getattr(settings, "QUALIDADE_PSEUDONIMO_KEY", "")
+    if len(chave) < 32:
+        raise ImproperlyConfigured("Configure QUALIDADE_PSEUDONIMO_KEY com pelo menos 32 caracteres.")
+    resumo = hmac.new(chave.encode(), ("cpf:" + normalizar_cpf(cpf)).encode(), hashlib.sha256)
+    return resumo.hexdigest()[:16]

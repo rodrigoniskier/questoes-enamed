@@ -281,3 +281,12 @@ não estava no pacote. A classificação de Bloom do Manual vem de uma figura (A
 como texto; as seis categorias de Bloom revisado serão cadastradas manualmente e conferidas com você. Este
 documento reduz risco, mas não promete ausência de defeitos, e as classificações geradas não constituem
 validação clínica dos itens.
+
+
+## Decisões do PR 5 (importação da leitura óptica)
+
+- A identidade do estudante é o HMAC do **CPF** (o RGM está ausente na maioria dos cartões; o CPF consta em todos). O CPF nunca é gravado; o RGM, quando existe, é guardado em `Estudante.matricula`. Um estudante que apareça só com RGM em uma prova e só com CPF em outra vira dois cadastros: limitação conhecida, a ser tratada na unificação manual.
+- Fluxo: planilha `.xlsx` (abas "Correção" e "Respostas") → pré-análise com anuladas informadas pelo usuário → prévia sem gravar resultados → confirmação com recibo (`ImportacaoRegistro`). Confirmar duas vezes não duplica; erros de validação impedem a confirmação; a prévia expira em 24 h e o conteúdo dela é apagado ao confirmar ou cancelar.
+- Nota = 3,0 × acertos ÷ questões marcadas e não anuladas (como na planilha original). A prévia compara "Marcadas" da planilha com o recalculado e avisa divergências.
+- Observações da planilha original (que citam nomes) não são importadas.
+- Fora deste PR: notas manuais (Desblocados e Reposição) e as análises psicométricas.
