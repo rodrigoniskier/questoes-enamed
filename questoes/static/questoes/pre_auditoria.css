@@ -115,3 +115,8 @@
 .audit-table-wrap th, .audit-table-wrap td { padding: 6px 8px; text-align: left; vertical-align: top; }
 .audit-field .audit-opcao { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--ink); }
 .audit-field .audit-opcao input { width: auto; min-height: 0; flex: none; }
+.audit-grafico-caixa { position: relative; width: 100%; max-width: 100%; }
+.audit-grafico-detalhe:empty { display: none; }
+.audit-grafico-detalhe { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 13px; }
+.audit-grafico-detalhe ul { max-height: 220px; overflow: auto; margin: 4px 0 0; padding-left: 18px; }
+.audit-grafico-tabela { margin-top: 8px; font-size: 13px; }

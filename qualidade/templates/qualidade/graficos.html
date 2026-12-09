@@ -1,0 +1,26 @@
+{% extends "qualidade/base.html" %}
+{% load static %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · PAINEL GRÁFICO</p>
+    <h1>Painel gráfico do semestre</h1>
+    <p>Dados agregados, sem identificação de estudantes. Passe o mouse (ou toque) para ver valores; clique nas legendas para ocultar séries e nas barras de dificuldade média para ver as questões. Cada gráfico tem uma tabela equivalente.</p>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <label for="prova">Prova</label>
+      <select id="prova" name="prova">{% for c, turmas in grupos.items %}<option value="{{ c }}" {% if c == prova %}selected{% endif %}>{{ c }} ({{ turmas|join:", " }})</option>{% empty %}<option value="">—</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  <div id="graficos" data-url="{% url 'qualidade:graficos_dados' %}?semestre={{ semestre.nome|urlencode }}&amp;prova={{ prova|urlencode }}"></div>
+  <noscript><p>Os gráficos precisam de JavaScript. Use as telas de tabelas (psicometria, blueprint, resultados) ou exporte o relatório.</p></noscript>
+  <script src="{% static 'qualidade/vendor/chart.umd.min.js' %}"></script>
+  <script src="{% static 'qualidade/graficos.js' %}"></script>
+  {% endif %}
+</main>
+{% endblock %}

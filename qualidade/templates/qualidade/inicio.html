@@ -23,6 +23,7 @@
     {% if perms.qualidade.administrar_importacoes %}<p><a href="{% url 'qualidade:importar' %}">Importar leitura óptica</a></p>{% endif %}
     <p><a href="{% url 'qualidade:psicometria' %}">Psicometria por questão</a></p>
     <p><a href="{% url 'qualidade:blueprint' %}">Previsto × observado (blueprint)</a></p>
+    <p><a href="{% url 'qualidade:graficos' %}">Painel gráfico</a></p>
     <p><a href="{% url 'qualidade:resultados' %}">Resultados por componente, competência e turma</a> · <a href="{% url 'qualidade:evolucao' %}">Evolução entre semestres</a></p>
     {% if perms.qualidade.gerenciar_configuracao %}<p><a href="{% url 'qualidade:catalogo' %}">Catálogos da matriz</a> · <a href="{% url 'qualidade:configuracao_prova' %}">Parâmetros da prova</a></p>{% endif %}
     {% if perms.qualidade.exportar_agregado %}<p><a href="{% url 'qualidade:relatorio' %}">Exportar relatório (Excel, Word, PDF)</a></p>{% endif %}

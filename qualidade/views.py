@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connections, transaction
 from django.db.models import Count
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.cache import never_cache
@@ -22,6 +22,7 @@ from . import (
     classificacao,
     desempenho,
     desenvolvimento,
+    graficos,
     importador,
     lacunas,
     leitura,
@@ -1070,5 +1071,39 @@ def relatorio_exportar(request):
     sufixo = "completo" if dados["completo"] else "parcial"
     resposta = HttpResponse(conteudo, content_type=relatorio_arquivos.FORMATOS[formato])
     resposta["Content-Disposition"] = f'attachment; filename="relatorio-{arquivo}-{sufixo}.{formato}"'
+    resposta["Cache-Control"] = "no-store"
+    return resposta
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def graficos_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    grupos = {}
+    if semestre and _banco_privado_disponivel():
+        try:
+            grupos = {c: [p.turma for p in ps] for c, ps in services.grupos_de_prova(semestre.nome).items()}
+        except Exception:
+            logger.exception("Falha ao listar as provas para o painel gráfico")
+    return render(
+        request,
+        "qualidade/graficos.html",
+        {
+            "semestre": semestre,
+            "semestres": Semestre.objects.all(),
+            "semestre_invalido": bool(nome) and semestre is None,
+            "grupos": grupos,
+            "prova": request.GET.get("prova", ""),
+        },
+    )
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def graficos_dados(request):
+    semestre, nome = _semestre_escolhido(request)
+    if semestre is None:
+        return JsonResponse({"erro": "Semestre não encontrado."}, status=404)
+    resposta = JsonResponse(
+        graficos.dados(semestre, request.GET.get("prova", ""), banco_privado_ok=_banco_privado_disponivel())
+    )
     resposta["Cache-Control"] = "no-store"
     return resposta
