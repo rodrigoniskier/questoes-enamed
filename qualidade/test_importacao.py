@@ -1,5 +1,6 @@
 """Importação da leitura óptica: leitura, validação, prévia, confirmação idempotente e privacidade."""
 
+from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
 
@@ -32,6 +33,7 @@ def cpf_valido(base):
 def planilha(alunos, *, gabarito=GABARITO, codigo="004AB2-DEEFDB", situacao=None, turma="P6A", sem_aba=None):
     """alunos: lista de (nome, rgm, cpf, respostas) com respostas '-' para branco."""
     wb = Workbook()
+    wb.properties.created = wb.properties.modified = datetime(2026, 1, 1)
     c = wb.active
     c.title = "Correção"
     c.append(["Prova Integrada de Medicina — " + turma])
@@ -282,6 +284,8 @@ class ImportacaoViewsTests(ImportacaoTestCase):
 
 def planilha_manual(linhas, cabecalho=("Turma", "Nome", "Nota")):
     wb = Workbook()
+    # data fixa: sem isso o hash do arquivo muda a cada segundo e o teste de repetição oscila
+    wb.properties.created = wb.properties.modified = datetime(2026, 1, 1)
     ws = wb.active
     ws.append(list(cabecalho))
     for linha in linhas:
