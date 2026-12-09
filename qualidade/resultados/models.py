@@ -97,6 +97,7 @@ class ImportacaoRegistro(models.Model):
         CANCELADA = "CANCELADA", "Cancelada"
 
     recibo = models.UUIDField(unique=True, editable=False)
+    tipo = models.CharField(max_length=14, default="LEITURA")  # LEITURA, DESBLOQUEADO ou REPOSICAO
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PREVIA)
     arquivo_sha256 = models.CharField(max_length=64)
     usuario = models.CharField(max_length=150)
@@ -110,3 +111,24 @@ class ImportacaoRegistro(models.Model):
 
     class Meta:
         ordering = ["-criado_em"]
+
+
+class ResultadoManual(models.Model):
+    """Nota de prova corrigida à mão (sala especial/Desblocados ou Reposição): só a nota, sem respostas."""
+
+    class Tipo(models.TextChoices):
+        DESBLOQUEADO = "DESBLOQUEADO", "Desblocados (sala especial)"
+        REPOSICAO = "REPOSICAO", "Reposição"
+
+    estudante = models.ForeignKey(Estudante, on_delete=models.PROTECT, related_name="resultados_manuais")
+    tipo = models.CharField(max_length=14, choices=Tipo.choices)
+    semestre = models.CharField(max_length=20)
+    turma = models.CharField(max_length=10, blank=True, default="")
+    nota = models.DecimalField(max_digits=4, decimal_places=2)
+    arquivo_sha256 = models.CharField(max_length=64)
+    importado_por = models.CharField(max_length=150)
+    importado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["semestre", "tipo", "turma"]
+        constraints = [models.UniqueConstraint(fields=["semestre", "tipo", "estudante"], name="manual_unico")]

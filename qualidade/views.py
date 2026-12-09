@@ -288,13 +288,14 @@ def _numeros_anuladas(texto):
 @_protegida("qualidade.administrar_importacoes")
 def importar(request):
     erro = ""
-    valores = {"semestre": "", "anuladas": "", "n_alternativas": "4"}
+    valores = {"semestre": "", "anuladas": "", "n_alternativas": "4", "tipo": "LEITURA"}
     semestres = Semestre.objects.all()
     if request.method == "POST":
         valores = {
             "semestre": request.POST.get("semestre", ""),
             "anuladas": request.POST.get("anuladas", ""),
             "n_alternativas": request.POST.get("n_alternativas", "4"),
+            "tipo": request.POST.get("tipo", "LEITURA"),
         }
         arquivo = request.FILES.get("planilha")
         try:
@@ -304,16 +305,24 @@ def importar(request):
                 raise ImportacaoRecusada("Escolha a planilha .xlsx.")
             if arquivo.size > leitura.LIMITE_BYTES:
                 raise ImportacaoRecusada("O arquivo excede 5 MB.")
-            n_alt = _numero(valores["n_alternativas"])
-            if n_alt is None:
-                raise ImportacaoRecusada("Informe o número de alternativas.")
-            registro = importador.criar_previa(
-                request.user.get_username(),
-                arquivo.read(),
-                semestre=valores["semestre"],
-                anuladas=_numeros_anuladas(valores["anuladas"]),
-                n_alternativas=n_alt,
-            )
+            if valores["tipo"] == "LEITURA":
+                n_alt = _numero(valores["n_alternativas"])
+                if n_alt is None:
+                    raise ImportacaoRecusada("Informe o número de alternativas.")
+                registro = importador.criar_previa(
+                    request.user.get_username(),
+                    arquivo.read(),
+                    semestre=valores["semestre"],
+                    anuladas=_numeros_anuladas(valores["anuladas"]),
+                    n_alternativas=n_alt,
+                )
+            else:
+                registro = importador.criar_previa_manual(
+                    request.user.get_username(),
+                    arquivo.read(),
+                    semestre=valores["semestre"],
+                    tipo=valores["tipo"],
+                )
         except ImportacaoRecusada as exc:
             erro = str(exc)
         except Exception:
@@ -354,8 +363,8 @@ def importar_previa(request, pk):
                 registrar_acesso(
                     request.user,
                     AcessoAuditoria.Acao.IMPORTAR,
-                    "leitura-optica",
-                    {"semestre": registro.semestre, "turma": registro.turma},
+                    "leitura-optica" if registro.tipo == "LEITURA" else "notas-manuais",
+                    {"semestre": registro.semestre, "turma": registro.turma, "tipo": registro.tipo},
                 )
             messages.success(request, "Importação confirmada.")
             return redirect("qualidade:importar_previa", pk=pk)
