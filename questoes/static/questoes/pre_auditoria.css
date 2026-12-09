@@ -120,3 +120,21 @@
 .audit-grafico-detalhe { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 13px; }
 .audit-grafico-detalhe ul { max-height: 220px; overflow: auto; margin: 4px 0 0; padding-left: 18px; }
 .audit-grafico-tabela { margin-top: 8px; font-size: 13px; }
+
+/* Página inicial: atalhos em cartões, agrupados por tema. */
+.audit-estado { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+.audit-grupo { margin: 26px 0 0; }
+.audit-grupo h2 { margin: 0; color: var(--accent-deep); font-size: 19px; }
+.audit-grupo-sub { margin: 2px 0 12px; color: var(--muted); font-size: 14px; }
+.audit-atalhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.audit-atalho { display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: 14px 16px; color: var(--ink); text-decoration: none; background: var(--metal-steel); border: 1px solid var(--line); border-bottom: 3px solid var(--line-strong); border-radius: 6px; box-shadow: 0 1px 2px #0828411a; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.audit-atalho:hover { color: var(--ink); border-color: var(--accent-mid); border-bottom-color: var(--yellow); box-shadow: 0 6px 16px #08284124; transform: translateY(-2px); }
+.audit-atalho:focus-visible { outline: 3px solid var(--accent-mid); outline-offset: 2px; }
+.audit-atalho-icone { display: grid; flex: none; place-items: center; width: 42px; height: 42px; color: #fff; background: var(--metal-blue); border-radius: 8px; border-bottom: 2px solid var(--yellow); }
+.audit-atalho-texto { display: block; min-width: 0; }
+.audit-atalho-texto strong { display: block; color: var(--accent-deep); font-size: 15px; line-height: 1.3; }
+.audit-atalho-texto small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.audit-atalho-sensivel { border-bottom-color: var(--danger); }
+.audit-atalho-sensivel .audit-atalho-icone { background: linear-gradient(180deg, #c9505a 0%, #b23d46 55%, #8f2f37 100%); border-bottom-color: #8f2f37; }
+@media (prefers-reduced-motion: reduce) { .audit-atalho { transition: none; } .audit-atalho:hover { transform: none; } }
+@media (max-width: 520px) { .audit-atalhos { grid-template-columns: 1fr; } }
