@@ -317,3 +317,10 @@ validação clínica dos itens.
 - Médias por turma vêm apenas das provas de leitura óptica; notas manuais (reposição, segunda chamada etc.) aparecem só como contagem, para não misturar populações.
 - Exportações agregadas (CSV) são auditadas. A exportação identificada de notas exige, ao mesmo tempo, as permissões de exportação identificada e de ver dados identificados, só funciona por POST, não é armazenada em cache, é auditada sem nome/matrícula nos filtros (apenas semestre e nº de linhas) e neutraliza células que começam com `=`, `+`, `-`, `@`, tab ou CR (injeção de fórmulas em planilhas).
 - Limites: a evolução depende de haver configuração psicométrica e prova importada em cada semestre comparado; a ligação de estudantes entre semestres não é feita aqui.
+
+## Decisões do PR 10 (plano de desenvolvimento docente)
+
+- O plano é coletivo: cada ação tem tema, título, indicador de origem, público, responsável, prazo e situação (planejada, realizada, cancelada). Não há campo nem dado de docente individual, e a tela orienta a não registrar nomes.
+- A lista de indicadores só ordena os piores valores agregados (critérios do check list com menor atendimento, atrasos de envio, concordância de Bloom) e mostra os números. Não há limiares embutidos, porque a coordenação/NDE ainda não os definiu, e não há IA: a sugestão não vira ação sem que alguém a salve.
+- Ver o plano exige a permissão de painéis agregados (inclui o NDE). Criar e editar exige a permissão de gerenciar classificação (Coordenação e NAPED). Cada gravação entra na auditoria só com o semestre.
+- Limites: não há histórico de versões das ações, nem vínculo com frequência em oficinas ou efeito sobre indicadores do semestre seguinte; isso pode vir depois de a coordenação definir como acompanhar a eficácia.

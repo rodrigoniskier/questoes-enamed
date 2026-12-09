@@ -1,6 +1,7 @@
 import csv
 import logging
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -16,10 +17,20 @@ from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import blueprint, classificacao, desempenho, importador, leitura, psicometria, services
+from . import (
+    blueprint,
+    classificacao,
+    desempenho,
+    desenvolvimento,
+    importador,
+    leitura,
+    psicometria,
+    services,
+)
 from .auditoria import registrar_acesso
 from .importador import ImportacaoRecusada
 from .models import (
+    AcaoDesenvolvimento,
     AcessoAuditoria,
     AvaliacaoChecklist,
     ClassificacaoQuestao,
@@ -757,3 +768,100 @@ def exportar_notas(request):
     for turma, tipo, nome_estudante, matricula, nota in linhas:
         escritor.writerow([_celula_segura(turma), tipo, _celula_segura(nome_estudante), matricula, nota])
     return resposta
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def desenvolvimento_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    acoes = AcaoDesenvolvimento.objects.filter(semestre=semestre) if semestre else []
+    return render(
+        request,
+        "qualidade/desenvolvimento.html",
+        {
+            "semestre": semestre,
+            "semestres": Semestre.objects.all(),
+            "semestre_invalido": bool(nome) and semestre is None,
+            "acoes": acoes,
+            "sugestoes": desenvolvimento.sugestoes(semestre) if semestre else [],
+            "pode_gerenciar": request.user.has_perm("qualidade.gerenciar_classificacao"),
+        },
+    )
+
+
+_CAMPOS_ACAO = ("tema", "titulo", "descricao", "indicador_origem", "publico", "responsavel", "prazo")
+
+
+def _ler_acao(post):
+    valores = {c: post.get(c, "").strip() for c in _CAMPOS_ACAO}
+    if valores["tema"] not in AcaoDesenvolvimento.Tema.values:
+        raise ValueError("Escolha o tema da ação.")
+    if not 5 <= len(valores["titulo"]) <= 160:
+        raise ValueError("O título deve ter entre 5 e 160 caracteres.")
+    for campo, limite in (
+        ("indicador_origem", 300),
+        ("publico", 160),
+        ("responsavel", 160),
+        ("descricao", 4000),
+    ):
+        if len(valores[campo]) > limite:
+            raise ValueError(f"O campo {campo.replace('_', ' ')} excede {limite} caracteres.")
+    if valores["prazo"]:
+        try:
+            valores["prazo"] = date.fromisoformat(valores["prazo"])
+        except ValueError as exc:
+            raise ValueError("Informe o prazo como data válida.") from exc
+    else:
+        valores["prazo"] = None
+    return valores
+
+
+@_protegida("qualidade.gerenciar_classificacao")
+def desenvolvimento_acao(request, pk=None):
+    semestre, _ = _semestre_escolhido(request)
+    acao = get_object_or_404(AcaoDesenvolvimento, pk=pk) if pk else None
+    if acao:
+        semestre = acao.semestre
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    erro = ""
+    valores = {c: (getattr(acao, c) if acao else request.GET.get(c, "")) or "" for c in _CAMPOS_ACAO}
+    if acao and acao.prazo:
+        valores["prazo"] = acao.prazo.isoformat()
+    situacao = acao.situacao if acao else AcaoDesenvolvimento.Situacao.PLANEJADA
+    if request.method == "POST":
+        valores = {c: request.POST.get(c, "").strip() for c in _CAMPOS_ACAO}
+        situacao = request.POST.get("situacao", situacao)
+        try:
+            lidos = _ler_acao(request.POST)
+            if situacao not in AcaoDesenvolvimento.Situacao.values:
+                raise ValueError("Situação inválida.")
+        except ValueError as exc:
+            erro = str(exc)
+        else:
+            if acao is None:
+                acao = AcaoDesenvolvimento(semestre=semestre, criado_por=request.user.get_username())
+            for campo, valor in lidos.items():
+                setattr(acao, campo, valor)
+            acao.situacao = situacao
+            acao.save()
+            registrar_acesso(
+                request.user,
+                AcessoAuditoria.Acao.CONFIGURAR,
+                "plano_desenvolvimento",
+                {"semestre": semestre.nome},
+            )
+            messages.success(request, "Ação salva.")
+            return redirect(f"{reverse('qualidade:desenvolvimento')}?semestre={semestre.nome}")
+    return render(
+        request,
+        "qualidade/desenvolvimento_acao.html",
+        {
+            "semestre": semestre,
+            "acao": acao,
+            "valores": valores,
+            "situacao": situacao,
+            "temas": AcaoDesenvolvimento.Tema.choices,
+            "situacoes": AcaoDesenvolvimento.Situacao.choices,
+            "erro": erro,
+        },
+    )

@@ -1,0 +1,34 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · DESENVOLVIMENTO DOCENTE</p>
+    <h1>Plano de desenvolvimento docente</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+      {% if pode_gerenciar and semestre %}<a href="{% url 'qualidade:desenvolvimento_nova' %}?semestre={{ semestre.nome|urlencode }}">Nova ação</a>{% endif %}
+    </form>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  <section class="audit-section" aria-labelledby="h-acoes"><h2 id="h-acoes">Ações do semestre {{ semestre.nome }}</h2>
+    {% if acoes %}
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Ação</th><th scope="col">Tema</th><th scope="col">Indicador de origem</th><th scope="col">Público</th><th scope="col">Responsável</th><th scope="col">Prazo</th><th scope="col">Situação</th>{% if pode_gerenciar %}<th scope="col"><span class="visually-hidden">Editar</span></th>{% endif %}</tr></thead>
+      <tbody>{% for a in acoes %}<tr><th scope="row">{{ a.titulo }}</th><td>{{ a.get_tema_display }}</td><td>{{ a.indicador_origem|default:"—" }}</td><td>{{ a.publico|default:"—" }}</td><td>{{ a.responsavel|default:"—" }}</td><td>{{ a.prazo|date:"d/m/Y"|default:"—" }}</td><td>{{ a.get_situacao_display }}</td>{% if pode_gerenciar %}<td><a href="{% url 'qualidade:desenvolvimento_editar' a.pk %}">Editar</a></td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>Nenhuma ação registrada neste semestre.</p>{% endif %}
+  </section>
+  <section class="audit-section" aria-labelledby="h-sug"><h2 id="h-sug">Indicadores que podem motivar ações</h2>
+    <p class="helptext">Lista ordenada pelos piores valores, sem limiares definidos pelo sistema. É um ponto de partida: nada é registrado até uma pessoa salvar a ação. O plano é coletivo e não identifica docentes.</p>
+    {% if sugestoes %}
+    <ul>{% for s in sugestoes %}<li>{{ s.indicador }}{% if pode_gerenciar %} <a href="{% url 'qualidade:desenvolvimento_nova' %}?semestre={{ semestre.nome|urlencode }}&amp;tema={{ s.tema|urlencode }}&amp;titulo={{ s.titulo|urlencode }}&amp;indicador_origem={{ s.indicador|urlencode }}">Criar ação</a>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p>Ainda não há indicadores suficientes neste semestre (check list avaliado, prazos ou classificação confirmada).</p>{% endif %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
