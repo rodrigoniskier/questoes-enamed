@@ -1,5 +1,6 @@
 import csv
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
@@ -12,9 +13,9 @@ from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import services
+from . import classificacao, services
 from .auditoria import registrar_acesso
-from .models import AcessoAuditoria, AvaliacaoChecklist, ObservacaoNaped
+from .models import AcessoAuditoria, AvaliacaoChecklist, ClassificacaoQuestao, ItemMatriz, ObservacaoNaped
 from .routers import ALIAS_PRIVADO
 
 
@@ -194,3 +195,74 @@ def checklist_questao(request, pk):
             "observacao_digitada": request.POST.get("observacao", "") if erro else "",
         },
     )
+
+
+@_protegida("qualidade.gerenciar_classificacao")
+def classificar_questao(request, pk):
+    questao = get_object_or_404(
+        Questao.objects.select_related("componente").prefetch_related("alternativas"), pk=pk
+    )
+    atual = ClassificacaoQuestao.objects.filter(questao=questao).first()
+    erros, digitado = [], None
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+        try:
+            if acao == "ia":
+                classificacao.propor_ia(questao, request.user)
+                messages.success(request, "Proposta da IA salva como rascunho. Revise e confirme.")
+            else:
+                dados = {
+                    "processo": request.POST.get("processo", ""),
+                    "dimensao": request.POST.get("dimensao", ""),
+                    "justificativa": request.POST.get("justificativa", ""),
+                    "area": request.POST.get("area", ""),
+                    "competencia": request.POST.get("competencia", ""),
+                    "cenario": request.POST.get("cenario", ""),
+                    "dominios": request.POST.getlist("dominios"),
+                }
+                digitado = dados
+                classificacao.salvar(questao, request.user, dados)
+                messages.success(request, "Classificação confirmada.")
+        except ValidationError as exc:
+            erros = exc.messages
+        else:
+            return redirect("qualidade:classificar_questao", pk=questao.pk)
+    if digitado is None and atual:
+        digitado = {
+            "processo": atual.processo,
+            "dimensao": atual.dimensao,
+            "justificativa": atual.justificativa,
+            "area": atual.area.numero if atual.area else "",
+            "competencia": atual.competencia.numero if atual.competencia else "",
+            "cenario": atual.cenario.numero if atual.cenario else "",
+            "dominios": [d.numero for d in atual.dominios.all()],
+        }
+    digitado = digitado or {}
+    marcados = {_numero(n) for n in digitado.get("dominios", [])}
+    catalogo = {t: list(ItemMatriz.objects.filter(tipo=t, ativo=True)) for t, _ in ItemMatriz.Tipo.choices}
+    return render(
+        request,
+        "qualidade/classificar.html",
+        {
+            "questao": questao,
+            "atual": atual,
+            "erros": erros,
+            "dados": digitado,
+            "dominios_marcados": marcados,
+            "processos": ClassificacaoQuestao.Processo.choices,
+            "dimensoes": ClassificacaoQuestao.Dimensao.choices,
+            "areas": catalogo["AREA"],
+            "competencias": catalogo["COMPETENCIA"],
+            "cenarios": catalogo["CENARIO"],
+            "dominios": catalogo["DOMINIO"],
+            "max_dominios": classificacao.MAX_DOMINIOS,
+            "ia_configurada": bool(settings.GEMINI_API_KEY),
+        },
+    )
+
+
+def _numero(valor):
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None

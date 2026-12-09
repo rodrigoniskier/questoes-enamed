@@ -4,7 +4,7 @@
   <header class="audit-heading">
     <p class="eyebrow">QUALIDADE · CHECK LIST NAPED</p>
     <h1>Questão #{{ questao.pk }} · {{ questao.componente.nome }}</h1>
-    <p><a href="{% url 'qualidade:checklist_lista' %}">Voltar à lista</a></p>
+    <p><a href="{% url 'qualidade:checklist_lista' %}">Voltar à lista</a> · <a href="{% url 'qualidade:classificar_questao' questao.pk %}">Classificar (Bloom e matriz)</a></p>
   </header>
   {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
   <section class="audit-section" aria-label="Questão">

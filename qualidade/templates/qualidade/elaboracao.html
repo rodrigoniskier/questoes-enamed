@@ -50,6 +50,16 @@
       <tbody>{% for c in dados.checklist %}<tr><th scope="row">{{ c.numero }}. {{ c.texto|truncatechars:90 }}</th><td>{{ c.atende }}</td><td>{{ c.nao_atende }}</td><td>{% if c.pct_atende is None %}—{% else %}{{ c.pct_atende }}%{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
+  <section class="audit-section" aria-labelledby="h-cls">
+    <h2 id="h-cls">Classificação cognitiva (Bloom revisado, confirmada)</h2>
+    {% if not dados.classificacao.total %}<p>Nenhuma questão classificada e confirmada neste semestre.</p>{% else %}
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Processo</th><th scope="col">Questões</th><th scope="col">%</th></tr></thead>
+      <tbody>{% for l in dados.classificacao.distribuicao %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.total }}</td><td>{{ l.pct }}%</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p>Concordância entre o Bloom do elaborador e o do NAPED: <strong>{{ dados.classificacao.pct_elaborador }}%</strong> ({{ dados.classificacao.com_elaborador }} questões comparáveis). Concordância com a proposta da IA: <strong>{{ dados.classificacao.pct_ia }}%</strong> ({{ dados.classificacao.com_ia }} questões).</p>
+    {% endif %}
+  </section>
   {% endif %}
 </main>
 {% endblock %}

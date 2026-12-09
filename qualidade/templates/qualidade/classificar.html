@@ -1,0 +1,38 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CLASSIFICAÇÃO</p>
+    <h1>Questão #{{ questao.pk }} · {{ questao.componente.nome }}</h1>
+    <p><a href="{% url 'qualidade:checklist_questao' questao.pk %}">Voltar ao check list</a></p>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  <section class="audit-section" aria-label="Questão">
+    {% if questao.texto_base %}<p>{{ questao.texto_base|linebreaksbr }}</p>{% endif %}
+    <p><strong>{{ questao.enunciado|linebreaksbr }}</strong></p>
+    {% if questao.proposicao_dois %}<p>{{ questao.proposicao_dois|linebreaksbr }}</p>{% endif %}
+    <ol type="A">{% for a in questao.alternativas.all %}<li>{{ a.texto }}{% if a.eh_correta %} <em>(correta)</em>{% endif %}</li>{% endfor %}</ol>
+    <p class="helptext">Informado pelo elaborador: Bloom {{ questao.get_bloom_elaborador_display|default:"não informado" }}; dificuldade {{ questao.get_dificuldade_prevista_display|default:"não informada" }}; tema {{ questao.tema|default:"não informado" }}.</p>
+  </section>
+  {% if erros %}<div role="alert">{% for e in erros %}<p>{{ e }}</p>{% endfor %}<p>Suas escolhas foram mantidas.</p></div>{% endif %}
+  {% if atual %}<p>Situação: <strong>{% if atual.confirmada %}confirmada{% else %}rascunho da IA — aguardando confirmação humana{% endif %}</strong>.</p>{% endif %}
+  <form method="post" class="audit-form">{% csrf_token %}
+    <div class="audit-field"><label for="processo">Processo cognitivo exigido (pela operação, não pelo verbo)</label>
+      <select id="processo" name="processo"><option value="">—</option>{% for c, r in processos %}<option value="{{ c }}" {% if dados.processo == c %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="audit-field"><label for="dimensao">Dimensão do conhecimento</label>
+      <select id="dimensao" name="dimensao"><option value="">—</option>{% for c, r in dimensoes %}<option value="{{ c }}" {% if dados.dimensao == c %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="audit-field"><label for="justificativa">Justificativa da operação cognitiva</label>
+      <textarea id="justificativa" name="justificativa" rows="4" maxlength="3000">{{ dados.justificativa }}</textarea></div>
+    <div class="audit-field"><label for="area">Área de formação (art. 3º)</label>
+      <select id="area" name="area"><option value="">—</option>{% for i in areas %}<option value="{{ i.numero }}" {% if dados.area == i.numero %}selected{% endif %}>{{ i.texto }}</option>{% endfor %}</select></div>
+    <div class="audit-field"><label for="competencia">Competência (art. 6º)</label>
+      <select id="competencia" name="competencia"><option value="">—</option>{% for i in competencias %}<option value="{{ i.numero }}" {% if dados.competencia == i.numero %}selected{% endif %}>{{ i.numero }}. {{ i.texto|truncatechars:110 }}</option>{% endfor %}</select></div>
+    <div class="audit-field"><label for="cenario">Cenário (art. 7º)</label>
+      <select id="cenario" name="cenario"><option value="">—</option>{% for i in cenarios %}<option value="{{ i.numero }}" {% if dados.cenario == i.numero %}selected{% endif %}>{{ i.texto }}</option>{% endfor %}</select></div>
+    <fieldset class="audit-field"><legend>Domínios de conteúdo (art. 8º) — até {{ max_dominios }}</legend>
+      {% for i in dominios %}<label><input type="checkbox" name="dominios" value="{{ i.numero }}" {% if i.numero in dominios_marcados %}checked{% endif %}> {{ i.numero }}. {{ i.texto|truncatechars:110 }}</label><br>{% endfor %}</fieldset>
+    <button type="submit" name="acao" value="confirmar">Confirmar classificação</button>
+    {% if ia_configurada %}<button type="submit" name="acao" value="ia" {% if atual.confirmada %}disabled{% endif %}>Propor com IA (uma chamada; revise antes de confirmar)</button>{% endif %}
+  </form>
+</main>
+{% endblock %}
