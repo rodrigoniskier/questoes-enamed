@@ -324,3 +324,11 @@ validação clínica dos itens.
 - A lista de indicadores só ordena os piores valores agregados (critérios do check list com menor atendimento, atrasos de envio, concordância de Bloom) e mostra os números. Não há limiares embutidos, porque a coordenação/NDE ainda não os definiu, e não há IA: a sugestão não vira ação sem que alguém a salve.
 - Ver o plano exige a permissão de painéis agregados (inclui o NDE). Criar e editar exige a permissão de gerenciar classificação (Coordenação e NAPED). Cada gravação entra na auditoria só com o semestre.
 - Limites: não há histórico de versões das ações, nem vínculo com frequência em oficinas ou efeito sobre indicadores do semestre seguinte; isso pode vir depois de a coordenação definir como acompanhar a eficácia.
+
+## Decisões do PR 11 (catálogos editáveis e parâmetros da prova)
+
+- Competências das DCN, eixos transversais e tarefas clínicas são novos tipos do catálogo (`ItemMatriz`), **vazios por padrão**: nenhum texto foi inventado. A Coordenação os carrega pela tela "Catálogos da matriz", em lote (`número;texto`, tudo ou nada) ou item a item (ativar/desativar). Itens já usados em classificações não são apagados, só desativados.
+- Enquanto um catálogo não tiver itens ativos, a classificação não pede nada dele. Quando tiver, o NAPED marca os itens na tela de classificação (campo `complementos`), validados no servidor contra os itens ativos. A IA não propõe esses itens, porque o catálogo ainda não foi aprovado.
+- Os resultados passam a ter uma tabela de p médio por item de cada catálogo complementar, no painel e no CSV agregado, só para questões vinculadas ao banco e com classificação confirmada.
+- Por semestre, a Coordenação pode definir a nota máxima e o número padrão de alternativas (`ConfiguracaoProva`). Sem configuração, continua valendo a nota 3,0 e o número de alternativas é escolhido na importação. A fórmula da nota não muda. A configuração vale para importações novas; provas já importadas guardam a nota máxima com que foram calculadas.
+- Limites: mudar a nota máxima depois de importar não recalcula provas antigas; a regra de nota continua única para todo o sistema (só o teto é configurável).

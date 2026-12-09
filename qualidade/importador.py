@@ -29,14 +29,25 @@ def _duplicada(semestre, turma, codigo_prova, sha):
     )
 
 
+def parametros_prova(semestre):
+    """(nota máxima, nº de alternativas padrão ou None) do semestre; sem configuração, nota 3,0."""
+    from .models import ConfiguracaoProva
+
+    config = ConfiguracaoProva.objects.filter(semestre__nome=semestre).first()
+    if config is None:
+        return leitura.NOTA_MAXIMA, None
+    return config.nota_maxima, config.n_alternativas
+
+
 def criar_previa(usuario_login, conteudo, *, semestre, anuladas, n_alternativas):
     """Lê e valida a planilha e guarda a prévia. Não cria estudantes nem resultados."""
     if not 3 <= n_alternativas <= 5:
         raise ImportacaoRecusada("Informe de 3 a 5 alternativas por questão.")
+    nota_maxima, _ = parametros_prova(semestre)
     try:
         estrutura = leitura.pre_analise(conteudo)
         linhas, erros, avisos, resumo = leitura.analisar(
-            estrutura, anuladas=set(anuladas), n_alternativas=n_alternativas
+            estrutura, anuladas=set(anuladas), n_alternativas=n_alternativas, nota_maxima=nota_maxima
         )
     except PlanilhaInvalida as erro:
         raise ImportacaoRecusada(str(erro)) from None
@@ -51,6 +62,7 @@ def criar_previa(usuario_login, conteudo, *, semestre, anuladas, n_alternativas)
             "codigo_prova": estrutura["codigo_prova"],
             "n_questoes": estrutura["n_questoes"],
             "n_alternativas": n_alternativas,
+            "nota_maxima": str(nota_maxima),
             "sugeridas": estrutura["sugeridas"],
             "erros_texto": erros[:50],
             "avisos_texto": avisos[:50],
@@ -82,7 +94,7 @@ def criar_previa_manual(usuario_login, conteudo, *, semestre, tipo):
     if tipo not in ResultadoManual.Tipo.values:
         raise ImportacaoRecusada("Escolha o tipo de prova.")
     try:
-        linhas, erros, sha = leitura_manual.ler(conteudo)
+        linhas, erros, sha = leitura_manual.ler(conteudo, parametros_prova(semestre)[0])
     except PlanilhaInvalida as erro:
         raise ImportacaoRecusada(str(erro)) from None
     if ResultadoManual.objects.using(ALIAS).filter(arquivo_sha256=sha).exists():
@@ -181,7 +193,7 @@ def confirmar(registro_id, usuario_login):
                 n_alternativas=r["n_alternativas"],
                 gabarito=registro.payload["gabarito"],
                 anuladas=r["anuladas"],
-                nota_maxima=leitura.NOTA_MAXIMA,
+                nota_maxima=Decimal(r.get("nota_maxima", leitura.NOTA_MAXIMA)),
                 arquivo_sha256=registro.arquivo_sha256,
                 importado_por=usuario_login,
             )

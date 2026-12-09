@@ -473,7 +473,10 @@ class ClassificacaoTests(TestCase):
 
     def test_catalogo_semeado(self):
         contagem = {t: ItemMatriz.objects.filter(tipo=t).count() for t, _ in ItemMatriz.Tipo.choices}
-        self.assertEqual(contagem, {"AREA": 7, "COMPETENCIA": 15, "CENARIO": 6, "DOMINIO": 21})
+        self.assertEqual(
+            contagem,
+            {"AREA": 7, "COMPETENCIA": 15, "CENARIO": 6, "DOMINIO": 21, "DCN": 0, "EIXO": 0, "TAREFA": 0},
+        )
 
     def test_salvar_confirma_e_registra_usuario(self):
         c = classificacao.salvar(self.questao, self.usuario, self.dados())

@@ -37,6 +37,12 @@
     <div class="audit-table-wrap"><table><thead><tr><th scope="col">Processo</th><th scope="col">Questões</th><th scope="col">p médio</th></tr></thead>
     <tbody>{% for l in dados.blooms %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.questoes }}</td><td>{{ l.p_medio|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">Nenhuma questão classificada.</td></tr>{% endfor %}</tbody></table></div>
   </section>
+  {% for tipo, linhas in dados.complementos.items %}
+  <section class="audit-section"><h2>{{ tipo }}</h2>
+    <div class="audit-table-wrap"><table><thead><tr><th scope="col">Item</th><th scope="col">Questões</th><th scope="col">p médio</th></tr></thead>
+    <tbody>{% for l in linhas %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.questoes }}</td><td>{{ l.p_medio|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endfor %}
   {% endif %}{% endif %}
 </main>
 {% endblock %}

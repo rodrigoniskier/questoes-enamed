@@ -1,0 +1,28 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CONFIGURAÇÃO</p>
+    <h1>Catálogos da matriz</h1>
+    <p>Competências das DCN, eixos transversais e tarefas clínicas entram aqui assim que a coordenação os definir. Itens usados em classificações não são apagados: desative-os.</p>
+    <form method="get" class="audit-filters"><label for="tipo">Catálogo</label>
+      <select id="tipo" name="tipo">{% for v, r in tipos %}<option value="{{ v }}" {% if v == tipo %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+      <button type="submit">Abrir</button></form>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  {% if erro %}<p role="alert">{{ erro }}</p>{% endif %}
+  <section class="audit-section" aria-labelledby="h-itens"><h2 id="h-itens">Itens ({{ itens|length }})</h2>
+    {% if itens %}<div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Nº</th><th scope="col">Texto</th><th scope="col">Situação</th><th scope="col"><span class="visually-hidden">Ação</span></th></tr></thead>
+      <tbody>{% for i in itens %}<tr><th scope="row">{{ i.numero }}</th><td>{{ i.texto }}</td><td>{% if i.ativo %}Ativo{% else %}Inativo{% endif %}</td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="tipo" value="{{ tipo }}"><input type="hidden" name="acao" value="alternar"><input type="hidden" name="item" value="{{ i.pk }}"><button type="submit">{% if i.ativo %}Desativar{% else %}Ativar{% endif %}</button></form></td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p>Catálogo vazio: nada será pedido na classificação até haver itens ativos.</p>{% endif %}
+  </section>
+  <section class="audit-section" aria-labelledby="h-lote"><h2 id="h-lote">Adicionar ou corrigir em lote</h2>
+    <p class="helptext">Um item por linha, no formato <code>número;texto</code>. Número já existente tem o texto atualizado. Se alguma linha for inválida, nada é gravado.</p>
+    <form method="post" class="audit-form">{% csrf_token %}<input type="hidden" name="tipo" value="{{ tipo }}"><input type="hidden" name="acao" value="lote">
+      <div class="audit-field"><label for="lote">Itens</label><textarea id="lote" name="lote" rows="8">{{ lote }}</textarea></div>
+      <button type="submit">Salvar itens</button></form>
+  </section>
+</main>
+{% endblock %}

@@ -30,7 +30,7 @@ def por_dimensao(semestre):
     """p médio por componente, competência e processo de Bloom, somando todas as provas do semestre."""
     if not ConfiguracaoPsicometria.objects.filter(semestre=semestre).exists():
         return None
-    componentes, competencias, blooms = {}, {}, {}
+    componentes, competencias, blooms, complementos = {}, {}, {}, {}
     sem_vinculo = total = 0
     provas = 0
     for codigo in services.grupos_de_prova(semestre.nome):
@@ -48,6 +48,8 @@ def por_dimensao(semestre):
             componentes.setdefault(linha["questao"].componente.nome, []).append(linha["p"])
             if linha["competencia"] is not None:
                 competencias.setdefault(f"Competência {linha['competencia']}", []).append(linha["p"])
+            for tipo, rotulo in linha["complementos"]:
+                complementos.setdefault(tipo, {}).setdefault(rotulo, []).append(linha["p"])
             if linha["bloom_naped"]:
                 blooms.setdefault(linha["bloom_naped"], []).append(linha["p"])
     return {
@@ -57,6 +59,7 @@ def por_dimensao(semestre):
         "componentes": _tabela(componentes),
         "competencias": _tabela(competencias, lambda linha: int(linha["rotulo"].split()[1])),
         "blooms": _tabela(blooms),
+        "complementos": {tipo: _tabela(acumulado) for tipo, acumulado in sorted(complementos.items())},
     }
 
 
