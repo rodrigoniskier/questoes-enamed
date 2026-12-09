@@ -152,6 +152,10 @@ with sqlite3.connect(f"file:{quote(current_path)}?mode=ro", uri=True) as current
 print("Backup e banco atual íntegros; contagens existentes não diminuíram.")
 PY
 
+# Mantém só os backups mais recentes (padrão: 2) para não esgotar a cota do PythonAnywhere.
+# Roda apenas após a validação acima; PRE_AUDIT_BACKUP_KEEP=all desativa a poda.
+"$PYTHON" ops/prune_backups.py "$BACKUP_DIR" "${PRE_AUDIT_BACKUP_KEEP:-2}"
+
 printf '\nDeploy concluído para %s.\n' "$REVISION"
 printf 'Backup mantido para homologação: %s\n' "$BACKUP_PATH"
 [[ ! -f "$MEDIA_ARCHIVE" ]] || printf 'Mídia mantida para homologação: %s\n' "$MEDIA_ARCHIVE"

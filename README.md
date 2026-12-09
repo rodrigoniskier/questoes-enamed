@@ -92,7 +92,7 @@ Na primeira atualização que remove o SQLite do Git, siga obrigatoriamente [o p
 git pull --ff-only origin main && bash ops/deploy_pre_auditoria.sh
 ```
 
-O backup privado fica em `~/.private_backups/pre_auditoria/` até homologação. O script não restaura nem exclui backups; a remoção posterior exige o nome exato e confirmação explícita com `bash ops/remove_pre_auditoria_backup.sh <nome-do-backup.sqlite3>`. Após o script, recarregue a aplicação na aba Web e faça smoke test autenticado. Em rollback, retorne apenas o código a uma revisão conhecida, sem migrations destrutivas ou restauração de banco antigo sobre novos envios.
+O backup privado fica em `~/.private_backups/pre_auditoria/` até homologação. O script nunca restaura o banco. Ao final de um deploy validado, `ops/prune_backups.py` mantém só os 2 conjuntos de backup mais recentes (ajustável por `PRE_AUDIT_BACKUP_KEEP=N`; `all` desativa a poda), para não esgotar a cota do PythonAnywhere; baixe uma cópia externa antes de deploys importantes. A remoção manual de um backup específico exige o nome exato e confirmação explícita com `bash ops/remove_pre_auditoria_backup.sh <nome-do-backup.sqlite3>`. Após o script, recarregue a aplicação na aba Web e faça smoke test autenticado. Em rollback, retorne apenas o código a uma revisão conhecida, sem migrations destrutivas ou restauração de banco antigo sobre novos envios.
 
 Importações, montagem/exportação de provas e alterações de destinos exigem usuário administrador. Submissão individual permanece pública. Respostas da IA são rascunhos e precisam de revisão pedagógica e factual humana.
 
