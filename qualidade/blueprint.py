@@ -63,7 +63,9 @@ def montar(semestre, codigo_prova):
         questoes = {q.pk: q for q in Questao.todos_objetos.filter(pk__in=ids).select_related("componente")}
         classificacoes = {
             c.questao_id: c
-            for c in ClassificacaoQuestao.objects.filter(questao_id__in=ids, confirmado_em__isnull=False)
+            for c in ClassificacaoQuestao.objects.filter(
+                questao_id__in=ids, confirmado_em__isnull=False
+            ).prefetch_related("complementos")
         }
     linhas = []
     for numero in range(1, n + 1):
@@ -96,6 +98,12 @@ def montar(semestre, codigo_prova):
                 "competencia": classificacao.competencia.numero
                 if classificacao and classificacao.competencia
                 else None,
+                "complementos": [
+                    (c.get_tipo_display(), f"{c.numero}. {c.texto[:60]}")
+                    for c in classificacao.complementos.all()
+                ]
+                if classificacao
+                else [],
                 "divergente": divergente,
             }
         )

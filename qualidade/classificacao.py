@@ -56,6 +56,10 @@ def validar_dados(dados):
         erros.append(f"Escolha no máximo {MAX_DOMINIOS} domínios de conteúdo.")
     if not numeros <= set(catalogo):
         erros.append("Domínio de conteúdo inválido.")
+    ids = {_inteiro(n) for n in dados.get("complementos", []) or []}
+    ativos = {i.pk: i for i in ItemMatriz.objects.filter(tipo__in=ItemMatriz.COMPLEMENTARES, ativo=True)}
+    if not ids <= set(ativos):
+        erros.append("Item complementar inválido.")
     if erros:
         raise ValidationError(erros)
     return {
@@ -64,6 +68,7 @@ def validar_dados(dados):
         "justificativa": justificativa,
         **escolhidos,
         "dominios": [catalogo[n] for n in sorted(numeros)],
+        "complementos": [ativos[i] for i in sorted(ids)],
     }
 
 
@@ -78,6 +83,7 @@ def salvar(questao, usuario, dados, *, proposta_ia=None):
     """Grava a classificação confirmada por um humano (atômico)."""
     limpos = validar_dados(dados)
     dominios = limpos.pop("dominios")
+    complementos = limpos.pop("complementos")
     with transaction.atomic():
         existente = ClassificacaoQuestao.objects.filter(questao=questao).first()
         proposta = proposta_ia if proposta_ia is not None else (existente.proposta_ia if existente else {})
@@ -91,6 +97,7 @@ def salvar(questao, usuario, dados, *, proposta_ia=None):
             },
         )
         obj.dominios.set(dominios)
+        obj.complementos.set(complementos)
     return obj
 
 
@@ -139,6 +146,7 @@ def propor_ia(questao, usuario):
     except (ValueError, ValidationError):
         raise ValidationError("A IA retornou uma classificação inválida. Classifique manualmente.") from None
     dominios = limpos.pop("dominios")
+    complementos = limpos.pop("complementos")
     with transaction.atomic():
         obj, _ = ClassificacaoQuestao.objects.update_or_create(
             questao=questao,
@@ -151,6 +159,7 @@ def propor_ia(questao, usuario):
             },
         )
         obj.dominios.set(dominios)
+        obj.complementos.set(complementos)
     return obj
 
 

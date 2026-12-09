@@ -153,6 +153,11 @@ class ItemMatriz(models.Model):
         COMPETENCIA = "COMPETENCIA", "Competência (art. 6º)"
         CENARIO = "CENARIO", "Cenário (art. 7º)"
         DOMINIO = "DOMINIO", "Domínio de conteúdo (art. 8º)"
+        DCN = "DCN", "Competência das DCN"
+        EIXO = "EIXO", "Eixo transversal"
+        TAREFA = "TAREFA", "Tarefa clínica"
+
+    COMPLEMENTARES = ("DCN", "EIXO", "TAREFA")
 
     tipo = models.CharField(max_length=12, choices=Tipo.choices)
     numero = models.PositiveSmallIntegerField()
@@ -215,6 +220,12 @@ class ClassificacaoQuestao(models.Model):
         limit_choices_to={"tipo": "CENARIO"},
     )
     dominios = models.ManyToManyField(ItemMatriz, blank=True, related_name="+")
+    complementos = models.ManyToManyField(
+        ItemMatriz,
+        blank=True,
+        related_name="+",
+        limit_choices_to={"tipo__in": ["DCN", "EIXO", "TAREFA"]},
+    )
     proposta_ia = models.JSONField(default=dict, blank=True, editable=False)
     modelo_ia = models.CharField(max_length=60, blank=True, default="", editable=False)
     confirmado_por = models.ForeignKey(
@@ -304,3 +315,17 @@ class AcaoDesenvolvimento(models.Model):
 
     class Meta:
         ordering = ["situacao", "prazo", "pk"]
+
+
+class ConfiguracaoProva(models.Model):
+    """Parâmetros da prova de um semestre, definidos pela coordenação (opcional).
+
+    Sem configuração, valem a nota máxima 3,0 e a escolha manual do número de alternativas.
+    A fórmula da nota (nota máxima × acertos ÷ questões marcadas e não anuladas) não muda.
+    """
+
+    semestre = models.OneToOneField("questoes.Semestre", on_delete=models.CASCADE, related_name="+")
+    nota_maxima = models.DecimalField(max_digits=4, decimal_places=2)
+    n_alternativas = models.PositiveSmallIntegerField("Alternativas por questão", null=True, blank=True)
+    atualizado_por = models.CharField(max_length=150, editable=False)
+    atualizado_em = models.DateTimeField(auto_now=True)

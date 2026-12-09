@@ -96,6 +96,29 @@ class DesempenhoTests(Base):
         self.assertEqual([linha["rotulo"] for linha in dados["blooms"]], ["Aplicar"])
         self.assertEqual(dados["sem_vinculo"], 0)
 
+    def test_por_dimensao_agrega_complementos(self):
+        from .models import ItemMatriz
+
+        semestre, qs = self.criar_semestre("2090.5", "ZZZ111-YYY222", ["AB", "AB", "AA", "CC"])
+        dcn = ItemMatriz.objects.create(tipo="DCN", numero=1, texto="Cuidado centrado na pessoa")
+        classif = ClassificacaoQuestao.objects.create(
+            questao=qs[0], processo="AP", justificativa="x" * 30, confirmado_em="2090-01-01T00:00:00Z"
+        )
+        classif.complementos.add(dcn)
+        dados = desempenho.por_dimensao(semestre)
+        linhas = dados["complementos"]["Competência das DCN"]
+        self.assertEqual((linhas[0]["questoes"], linhas[0]["p_medio"]), (1, 0.75))
+        self.client.force_login(self.criar_usuario())
+        self.assertContains(
+            self.client.get(reverse("qualidade:resultados_csv"), {"semestre": "2090.5"}),
+            "Competência das DCN",
+        )
+
+    def criar_usuario(self):
+        usuario = User.objects.create_user("coordx", password="senha-de-teste-123", is_staff=True)
+        usuario.groups.add(Group.objects.get(name="Coordenação"))
+        return usuario
+
     def test_sem_configuracao_nao_calcula(self):
         semestre, _ = self.criar_semestre("2090.2", "CCC111-DDD222", ["AB"], config=False)
         self.assertIsNone(desempenho.por_dimensao(semestre))

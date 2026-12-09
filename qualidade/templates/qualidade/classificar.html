@@ -31,6 +31,8 @@
       <select id="cenario" name="cenario"><option value="">—</option>{% for i in cenarios %}<option value="{{ i.numero }}" {% if dados.cenario == i.numero %}selected{% endif %}>{{ i.texto }}</option>{% endfor %}</select></div>
     <fieldset class="audit-field"><legend>Domínios de conteúdo (art. 8º) — até {{ max_dominios }}</legend>
       {% for i in dominios %}<label><input type="checkbox" name="dominios" value="{{ i.numero }}" {% if i.numero in dominios_marcados %}checked{% endif %}> {{ i.numero }}. {{ i.texto|truncatechars:110 }}</label><br>{% endfor %}</fieldset>
+    {% for rotulo, itens in complementares %}<fieldset class="audit-field"><legend>{{ rotulo }}</legend>
+      {% for i in itens %}<label><input type="checkbox" name="complementos" value="{{ i.pk }}" {% if i.pk in complementos_marcados %}checked{% endif %}> {{ i.numero }}. {{ i.texto|truncatechars:110 }}</label><br>{% endfor %}</fieldset>{% endfor %}
     <button type="submit" name="acao" value="confirmar">Confirmar classificação</button>
     {% if ia_configurada %}<button type="submit" name="acao" value="ia" {% if atual.confirmada %}disabled{% endif %}>Propor com IA (uma chamada; revise antes de confirmar)</button>{% endif %}
   </form>

@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connections
+from django.db import connections, transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -34,6 +34,7 @@ from .models import (
     AcessoAuditoria,
     AvaliacaoChecklist,
     ClassificacaoQuestao,
+    ConfiguracaoProva,
     ConfiguracaoPsicometria,
     ItemMatriz,
     MetaBlueprint,
@@ -245,6 +246,7 @@ def classificar_questao(request, pk):
                     "competencia": request.POST.get("competencia", ""),
                     "cenario": request.POST.get("cenario", ""),
                     "dominios": request.POST.getlist("dominios"),
+                    "complementos": request.POST.getlist("complementos"),
                 }
                 digitado = dados
                 classificacao.salvar(questao, request.user, dados)
@@ -262,9 +264,11 @@ def classificar_questao(request, pk):
             "competencia": atual.competencia.numero if atual.competencia else "",
             "cenario": atual.cenario.numero if atual.cenario else "",
             "dominios": [d.numero for d in atual.dominios.all()],
+            "complementos": [c.pk for c in atual.complementos.all()],
         }
     digitado = digitado or {}
     marcados = {_numero(n) for n in digitado.get("dominios", [])}
+    complementos_marcados = {_numero(n) for n in digitado.get("complementos", [])}
     catalogo = {t: list(ItemMatriz.objects.filter(tipo=t, ativo=True)) for t, _ in ItemMatriz.Tipo.choices}
     return render(
         request,
@@ -275,6 +279,12 @@ def classificar_questao(request, pk):
             "erros": erros,
             "dados": digitado,
             "dominios_marcados": marcados,
+            "complementos_marcados": complementos_marcados,
+            "complementares": [
+                (rotulo, catalogo[tipo])
+                for tipo, rotulo in ItemMatriz.Tipo.choices
+                if tipo in ItemMatriz.COMPLEMENTARES and catalogo[tipo]
+            ],
             "processos": ClassificacaoQuestao.Processo.choices,
             "dimensoes": ClassificacaoQuestao.Dimensao.choices,
             "areas": catalogo["AREA"],
@@ -308,8 +318,10 @@ def _numeros_anuladas(texto):
 @_protegida("qualidade.administrar_importacoes")
 def importar(request):
     erro = ""
-    valores = {"semestre": "", "anuladas": "", "n_alternativas": "4", "tipo": "LEITURA"}
     semestres = Semestre.objects.all()
+    ativo = semestres.filter(ativo=True).first()
+    padrao_alt = (importador.parametros_prova(ativo.nome)[1] if ativo else None) or 4
+    valores = {"semestre": "", "anuladas": "", "n_alternativas": str(padrao_alt), "tipo": "LEITURA"}
     if request.method == "POST":
         valores = {
             "semestre": request.POST.get("semestre", ""),
@@ -689,6 +701,9 @@ def resultados_csv(request):
     ):
         for linha in (dados or {}).get(chave, []):
             escritor.writerow([rotulo, linha["rotulo"], linha["questoes"], _fmt(linha["p_medio"])])
+    for tipo, linhas in ((dados or {}).get("complementos") or {}).items():
+        for linha in linhas:
+            escritor.writerow([tipo, linha["rotulo"], linha["questoes"], _fmt(linha["p_medio"])])
     for turma in turmas:
         escritor.writerow(["Turma", turma["turma"], turma["n"], turma["media"]])
     return resposta
@@ -864,4 +879,122 @@ def desenvolvimento_acao(request, pk=None):
             "situacoes": AcaoDesenvolvimento.Situacao.choices,
             "erro": erro,
         },
+    )
+
+
+@_protegida("qualidade.gerenciar_configuracao")
+def catalogo_matriz(request):
+    """Catálogo editável: áreas, competências, cenários, domínios, competências DCN, eixos e tarefas."""
+    erro = ""
+    tipo = request.POST.get("tipo") or request.GET.get("tipo") or "DCN"
+    if tipo not in ItemMatriz.Tipo.values:
+        raise Http404("Tipo de item inválido.")
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+        try:
+            if acao == "lote":
+                criados, atualizados = _gravar_lote(tipo, request.POST.get("lote", ""))
+                mensagem = f"{criados} itens criados e {atualizados} atualizados."
+            elif acao == "alternar":
+                item = get_object_or_404(ItemMatriz, pk=_numero(request.POST.get("item")), tipo=tipo)
+                item.ativo = not item.ativo
+                item.save(update_fields=["ativo"])
+                mensagem = "Item ativado." if item.ativo else "Item desativado."
+            else:
+                raise ValueError("Ação inválida.")
+        except ValueError as exc:
+            erro = str(exc)
+        else:
+            registrar_acesso(request.user, AcessoAuditoria.Acao.CONFIGURAR, "catalogo_matriz", {"tipo": tipo})
+            messages.success(request, mensagem)
+            return redirect(f"{reverse('qualidade:catalogo')}?tipo={tipo}")
+    return render(
+        request,
+        "qualidade/catalogo.html",
+        {
+            "tipo": tipo,
+            "tipos": ItemMatriz.Tipo.choices,
+            "itens": ItemMatriz.objects.filter(tipo=tipo),
+            "lote": request.POST.get("lote", ""),
+            "erro": erro,
+        },
+    )
+
+
+def _gravar_lote(tipo, texto):
+    """Cada linha: `número;texto`. Cria ou atualiza o texto de itens; tudo ou nada."""
+    entradas = {}
+    for numero_linha, linha in enumerate(texto.splitlines(), start=1):
+        if not linha.strip():
+            continue
+        numero, separador, conteudo = linha.partition(";")
+        numero, conteudo = numero.strip(), conteudo.strip()
+        if not separador or not numero.isdigit() or not 1 <= int(numero) <= 999 or not conteudo:
+            raise ValueError(f"Linha {numero_linha}: use o formato número;texto (número de 1 a 999).")
+        if len(conteudo) > 1500:
+            raise ValueError(f"Linha {numero_linha}: texto acima de 1.500 caracteres.")
+        if int(numero) in entradas:
+            raise ValueError(f"Linha {numero_linha}: número {numero} repetido.")
+        entradas[int(numero)] = conteudo
+    if not entradas:
+        raise ValueError("Informe ao menos um item, um por linha, no formato número;texto.")
+    if len(entradas) > 200:
+        raise ValueError("Informe no máximo 200 itens por vez.")
+    criados = atualizados = 0
+    with transaction.atomic():
+        for numero, conteudo in entradas.items():
+            _, criado = ItemMatriz.objects.update_or_create(
+                tipo=tipo, numero=numero, defaults={"texto": conteudo}
+            )
+            criados += criado
+            atualizados += not criado
+    return criados, atualizados
+
+
+@_protegida("qualidade.gerenciar_configuracao")
+def configuracao_prova(request):
+    semestre, _ = _semestre_escolhido(request)
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    atual = ConfiguracaoProva.objects.filter(semestre=semestre).first()
+    valores = {
+        "nota_maxima": str(atual.nota_maxima) if atual else "",
+        "n_alternativas": str(atual.n_alternativas or "") if atual else "",
+    }
+    erro = ""
+    if request.method == "POST":
+        valores = {c: request.POST.get(c, "").strip().replace(",", ".") for c in valores}
+        try:
+            nota = Decimal(valores["nota_maxima"])
+            if not Decimal(0) < nota <= Decimal(10) or nota != nota.quantize(Decimal("0.01")):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            erro = "Informe a nota máxima maior que 0 e até 10, com no máximo duas casas decimais."
+        n_alt = None
+        if not erro and valores["n_alternativas"]:
+            if valores["n_alternativas"] not in ("3", "4", "5"):
+                erro = "O número de alternativas deve ser 3, 4 ou 5 (ou deixe em branco)."
+            else:
+                n_alt = int(valores["n_alternativas"])
+        if not erro:
+            ConfiguracaoProva.objects.update_or_create(
+                semestre=semestre,
+                defaults={
+                    "nota_maxima": nota,
+                    "n_alternativas": n_alt,
+                    "atualizado_por": request.user.get_username(),
+                },
+            )
+            registrar_acesso(
+                request.user,
+                AcessoAuditoria.Acao.CONFIGURAR,
+                "configuracao_prova",
+                {"semestre": semestre.nome},
+            )
+            messages.success(request, "Parâmetros da prova salvos. Valem para novas importações.")
+            return redirect(f"{reverse('qualidade:configuracao_prova')}?semestre={semestre.nome}")
+    return render(
+        request,
+        "qualidade/configuracao_prova.html",
+        {"semestre": semestre, "semestres": Semestre.objects.all(), "valores": valores, "erro": erro},
     )

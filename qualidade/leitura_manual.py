@@ -11,7 +11,7 @@ from .resultados.pseudonimo import normalizar_nome
 MAX_LINHAS = 500
 
 
-def _nota(valor):
+def _nota(valor, nota_maxima=NOTA_MAXIMA):
     if valor is None or _texto(valor) == "":
         return None
     texto = _texto(valor).replace(",", ".")
@@ -21,12 +21,12 @@ def _nota(valor):
         nota = Decimal(texto)
     except InvalidOperation:
         raise ValueError from None
-    if not Decimal("0") <= nota <= NOTA_MAXIMA:
+    if not Decimal("0") <= nota <= nota_maxima:
         raise ValueError
     return nota.quantize(Decimal("0.01"))
 
 
-def ler(conteudo):
+def ler(conteudo, nota_maxima=NOTA_MAXIMA):
     """Devolve (linhas, erros, sha256). Cada linha: turma, nome, nota. Não grava nada."""
     if len(conteudo) > LIMITE_BYTES:
         raise PlanilhaInvalida("O arquivo excede 5 MB.")
@@ -59,11 +59,11 @@ def ler(conteudo):
             erros.append(f"{rotulo}: nome ausente ou curto demais.")
             continue
         try:
-            nota = _nota(bruto)
+            nota = _nota(bruto, nota_maxima)
         except ValueError:
             nota = None
         if nota is None:
-            erros.append(f"{rotulo}: nota ausente ou fora do intervalo de 0 a {NOTA_MAXIMA}.")
+            erros.append(f"{rotulo}: nota ausente ou fora do intervalo de 0 a {nota_maxima}.")
             continue
         chave = (turma, normalizar_nome(nome))
         if chave in vistos:

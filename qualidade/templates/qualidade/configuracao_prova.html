@@ -1,0 +1,20 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CONFIGURAÇÃO</p>
+    <h1>Parâmetros da prova · {{ semestre.nome }}</h1>
+    <p>Nota máxima e número de alternativas valem para novas importações do semestre. A fórmula não muda: nota máxima × acertos ÷ questões marcadas e não anuladas. Sem configuração, vale a nota máxima 3,0.</p>
+    <form method="get" class="audit-filters"><label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Abrir</button></form>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  {% if erro %}<p role="alert">{{ erro }}</p>{% endif %}
+  <form method="post" class="audit-form">{% csrf_token %}
+    <div class="audit-field"><label for="nota_maxima">Nota máxima da prova</label><input id="nota_maxima" name="nota_maxima" inputmode="decimal" value="{{ valores.nota_maxima }}"></div>
+    <div class="audit-field"><label for="n_alternativas">Alternativas por questão (3, 4 ou 5; opcional)</label><input id="n_alternativas" name="n_alternativas" inputmode="numeric" value="{{ valores.n_alternativas }}"></div>
+    <button type="submit">Salvar</button>
+  </form>
+</main>
+{% endblock %}

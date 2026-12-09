@@ -141,7 +141,7 @@ def pre_analise(conteudo):
     }
 
 
-def analisar(estrutura, *, anuladas, n_alternativas):
+def analisar(estrutura, *, anuladas, n_alternativas, nota_maxima=NOTA_MAXIMA):
     """Valida cada cartão e calcula notas. Devolve (linhas_validas, erros, avisos, resumo)."""
     gabarito, n = estrutura["gabarito"], estrutura["n_questoes"]
     colunas_q, nomes_c, cabecalho = estrutura["_colunas"]
@@ -192,7 +192,7 @@ def analisar(estrutura, *, anuladas, n_alternativas):
             erros.append(f"{rotulo}: mesmo estudante do cartão {vistos[codigo]}.")
             continue
         vistos[codigo] = pagina
-        conta = calcular(respostas, gabarito, set(anuladas))
+        conta = calcular(respostas, gabarito, set(anuladas), nota_maxima)
         marcadas_planilha = (
             _inteiro(linha[col_marcadas]) if col_marcadas is not None and col_marcadas < len(linha) else None
         )
