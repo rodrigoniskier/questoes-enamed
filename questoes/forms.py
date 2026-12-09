@@ -95,9 +95,19 @@ class QuestaoForm(forms.ModelForm):
             "enunciado",
             "proposicao_dois",
             "justificativa",
+            "tema",
+            "dificuldade_prevista",
+            "bloom_elaborador",
+            "referencial",
         ]
 
         widgets = {
+            "tema": forms.TextInput(attrs={"class": text_input_classes, "placeholder": "Tema (opcional)"}),
+            "dificuldade_prevista": forms.Select(attrs={"class": select_classes}),
+            "bloom_elaborador": forms.Select(attrs={"class": select_classes}),
+            "referencial": forms.Textarea(
+                attrs={"class": textarea_classes, "rows": 3, "placeholder": "Referencial (opcional)"}
+            ),
             "professor_nome": forms.TextInput(
                 attrs={"class": text_input_classes, "placeholder": "Seu nome completo"}
             ),
@@ -145,6 +155,10 @@ class QuestaoForm(forms.ModelForm):
             "proposicao_dois": "Proposição II",
             "justificativa": "Justificativa",
             "uso_prova": "Destino da questão",  # Adicionado label vazio
+            "tema": "Tema",
+            "dificuldade_prevista": "Dificuldade prevista",
+            "bloom_elaborador": "Taxonomia de Bloom",
+            "referencial": "Referencial bibliográfico",
         }
 
 

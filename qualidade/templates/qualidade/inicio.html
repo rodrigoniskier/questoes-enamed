@@ -18,6 +18,7 @@
   <section class="audit-section" aria-label="Estado do sistema">
     <h2>Estado do sistema</h2>
     <p>Banco de resultados dos estudantes: <strong>{% if banco_privado_ok %}disponível{% else %}indisponível; verifique o log e a configuração{% endif %}</strong>.</p>
+    <p><a href="{% url 'qualidade:elaboracao' %}">Elaboração e revisão de questões</a></p>
     <p>Em construção: importação da leitura óptica, análise psicométrica, classificação das questões e painéis.</p>
   </section>
 </main>

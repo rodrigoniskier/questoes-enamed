@@ -243,6 +243,10 @@ class QuestaoAdmin(admin.ModelAdmin):
             "Classificação",
             {"fields": ("componente", "tipo_questao", "uso_prova", "status", "registrar_parecer")},
         ),
+        (
+            "Classificação do elaborador",
+            {"fields": ("tema", "dificuldade_prevista", "bloom_elaborador", "referencial")},
+        ),
         ("Conteúdo da Questão", {"fields": ("texto_base", "imagem", "enunciado", "proposicao_dois")}),
         ("Gabarito e Feedback", {"fields": ("justificativa", "comentario_validacao")}),
         (

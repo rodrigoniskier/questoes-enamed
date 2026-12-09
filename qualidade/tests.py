@@ -9,8 +9,9 @@ from django.urls import reverse
 
 from questoes.models import ComponenteCurricular, Periodo, Questao, Semestre
 
+from . import services
 from .auditoria import registrar_acesso
-from .models import AcessoAuditoria
+from .models import AcessoAuditoria, PrazoEnvio
 from .permissoes import PERFIS, criar_perfis
 from .resultados.models import Estudante
 from .resultados.pseudonimo import codigo_estudante, normalizar_matricula
@@ -228,3 +229,114 @@ class AuditoriaTests(TestCase):
         admin_user = User.objects.create_superuser("root", "root@example.org", "senha-de-teste-123")
         self.client.force_login(admin_user)
         self.assertEqual(self.client.get(reverse("admin:qualidade_acessoauditoria_add")).status_code, 403)
+
+
+class ElaboracaoTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import date
+
+        from pre_auditoria.models import DecisaoPreAuditoria
+
+        cls.semestre = Semestre.objects.create(nome="2099.1", ativo=True)
+        periodo = Periodo.objects.create(nome="4º Período", semestre=cls.semestre)
+        cls.componente = ComponenteCurricular.objects.create(nome="Clínica", periodo=periodo)
+        PrazoEnvio.objects.create(semestre=cls.semestre, tipo="INTEGRADA", data_limite=date(2099, 3, 10))
+
+        def questao(status="PENDENTE", uso="INTEGRADA", dificuldade="", enviada=None):
+            q = Questao.objects.create(
+                professor_nome="P",
+                professor_email="p@example.com",
+                componente=cls.componente,
+                uso_prova=uso,
+                enunciado="E",
+                justificativa="J",
+                status=status,
+                dificuldade_prevista=dificuldade,
+            )
+            if enviada:
+                Questao.objects.filter(pk=q.pk).update(enviada_em=enviada)
+            return q
+
+        from datetime import datetime
+
+        from django.utils import timezone
+
+        def quando(d, h=12):
+            return timezone.make_aware(datetime(2099, 3, d, h))
+
+        cls.no_prazo = questao("APROVADA", dificuldade="M", enviada=quando(10, 23))
+        cls.atrasada = questao("REPROVADA", dificuldade="D", enviada=quando(11, 0))
+        cls.ajustes = questao("APROVADA_SUGESTOES", uso="AMBAS", enviada=quando(5))
+        cls.simulado = questao("APROVADA", uso="SIMULADO", enviada=quando(20))
+        for q, acao in ((cls.atrasada, "REPROVADA"), (cls.ajustes, "APROVADA_SUGESTOES")):
+            DecisaoPreAuditoria.objects.create(questao=q, acao=acao, fingerprint="x")
+        DecisaoPreAuditoria.objects.create(questao=cls.ajustes, acao="PENDENTE", fingerprint="y")
+
+    def test_atrasos_usam_prazo_inclusivo_e_ignoram_simulado(self):
+        linha = services.atrasos(self.semestre)[0]
+        self.assertEqual((linha["total"], linha["atrasadas"]), (3, 1))
+        self.assertEqual(linha["pct_atrasadas"], 33.3)
+        reposicao = services.atrasos(self.semestre)[1]
+        self.assertIsNone(reposicao["atrasadas"])
+
+    def test_sem_data_de_envio_nao_conta_como_atraso(self):
+        q = Questao.objects.create(
+            professor_nome="P",
+            professor_email="p@example.com",
+            componente=self.componente,
+            enunciado="E",
+            justificativa="J",
+        )
+        Questao.objects.filter(pk=q.pk).update(enviada_em=None)
+        linha = services.atrasos(self.semestre)[0]
+        self.assertEqual((linha["sem_data"], linha["atrasadas"]), (1, 1))
+
+    def test_distribuicao_e_situacao(self):
+        dificuldade, total = services.distribuicao_dificuldade(self.semestre)
+        por_rotulo = {linha["rotulo"]: linha["total"] for linha in dificuldade}
+        self.assertEqual((total, por_rotulo["Média"], por_rotulo["Não informada"]), (4, 1, 2))
+        revisao, _ = services.situacao_revisao(self.semestre)
+        self.assertEqual(sum(linha["pct"] for linha in revisao), 100.0)
+
+    def test_ajustes_encaminhados_so_contam_reenvio_posterior(self):
+        resultado = services.ajustes_encaminhados(self.semestre)
+        self.assertEqual(resultado, {"com_orientacao": 2, "reenviadas": 1, "pct": 50.0})
+
+    def test_semestre_sem_questoes_nao_divide_por_zero(self):
+        vazio = Semestre.objects.create(nome="2098.1")
+        dados = services.indicadores(vazio)
+        self.assertEqual(dados["total"], 0)
+        self.assertTrue(all(linha["pct"] == 0 for linha in dados["revisao"]))
+
+    def test_permissoes_da_tela_e_do_csv(self):
+        url, csv_url = reverse("qualidade:elaboracao"), reverse("qualidade:elaboracao_csv")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        usuario = User.objects.create_user("n", password="senha-de-teste-123", is_staff=True)
+        usuario.groups.add(Group.objects.get(name="NDE"))
+        self.client.force_login(usuario)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        permitido = "exportar_agregado" in PERFIS["NDE"]
+        self.assertEqual(self.client.get(csv_url).status_code, 200 if permitido else 403)
+
+    def test_csv_audita_exporta_e_rejeita_semestre_inexistente(self):
+        usuario = User.objects.create_user("c", password="senha-de-teste-123", is_staff=True)
+        usuario.groups.add(Group.objects.get(name="Coordenação"))
+        self.client.force_login(usuario)
+        resposta = self.client.get(reverse("qualidade:elaboracao_csv"), {"semestre": "2099.1"})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn("Dificuldade prevista", resposta.content.decode("utf-8-sig"))
+        self.assertTrue(AcessoAuditoria.objects.filter(acao="EXPORTAR_AGREGADO", usuario_login="c").exists())
+        self.assertEqual(
+            self.client.get(reverse("qualidade:elaboracao_csv"), {"semestre": "nao-existe"}).status_code, 404
+        )
+        pagina = self.client.get(reverse("qualidade:elaboracao"), {"semestre": "nao-existe"})
+        self.assertContains(pagina, "Semestre não encontrado")
+
+    def test_prazo_unico_por_semestre_e_tipo(self):
+        from datetime import date
+
+        from django.db import IntegrityError, transaction
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PrazoEnvio.objects.create(semestre=self.semestre, tipo="INTEGRADA", data_limite=date(2099, 4, 1))

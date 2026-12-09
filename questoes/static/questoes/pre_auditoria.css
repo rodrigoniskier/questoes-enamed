@@ -110,3 +110,6 @@
   .audit-alternative { grid-template-columns: minmax(0, 1fr); }
   .audit-pagination { flex-wrap: wrap; }
 }
+.audit-table-wrap { overflow-x: auto; max-width: 100%; }
+.audit-table-wrap table { width: 100%; border-collapse: collapse; }
+.audit-table-wrap th, .audit-table-wrap td { padding: 6px 8px; text-align: left; vertical-align: top; }

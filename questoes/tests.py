@@ -59,6 +59,23 @@ class SubmissionTests(TestCase):
             data["assercao_gabarito"] = "B"
         return data
 
+    def test_classificacao_do_elaborador_e_opcional_e_validada(self):
+        response = self.client.post(self.form_url(), self.payload())
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Questao.objects.get().dificuldade_prevista, "")
+        Questao.objects.all().delete()
+        data = self.payload()
+        data.update(tema="Sepse", dificuldade_prevista="D", bloom_elaborador="AP", referencial="Diretriz X")
+        self.assertEqual(self.client.post(self.form_url(), data).status_code, 302)
+        saved = Questao.objects.get()
+        self.assertEqual(
+            (saved.tema, saved.dificuldade_prevista, saved.bloom_elaborador), ("Sepse", "D", "AP")
+        )
+        data = self.payload()
+        data["dificuldade_prevista"] = "XX"
+        self.assertEqual(self.client.post(self.form_url(), data).status_code, 200)
+        self.assertEqual(Questao.objects.filter(dificuldade_prevista="XX").count(), 0)
+
     def test_same_style_preserves_only_header_and_clears_all_content(self):
         for style in ("RESPOSTA_UNICA", "MULTIPLA_ESCOLHA", "ASSERCAO_RAZAO"):
             with self.subTest(style=style):

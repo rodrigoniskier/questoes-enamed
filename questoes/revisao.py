@@ -75,8 +75,16 @@ class QuestaoEnviadaForm(QuestaoRevisaoForm):
             "enunciado",
             "proposicao_dois",
             "justificativa",
+            "tema",
+            "dificuldade_prevista",
+            "bloom_elaborador",
+            "referencial",
         )
         labels = {
+            "tema": "Tema (opcional)",
+            "dificuldade_prevista": "Dificuldade prevista (opcional)",
+            "bloom_elaborador": "Taxonomia de Bloom (opcional)",
+            "referencial": "Referencial bibliográfico (opcional)",
             "professor_nome": "Nome do professor",
             "professor_email": "E-mail do professor",
             "componente": "Componente curricular",

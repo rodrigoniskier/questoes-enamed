@@ -64,3 +64,25 @@ class AcessoAuditoria(models.Model):
 
     def __str__(self):
         return f"{self.criado_em:%d/%m/%Y %H:%M} · {self.usuario_login} · {self.get_acao_display()}"
+
+
+class PrazoEnvio(models.Model):
+    """Prazo de envio ou reenvio de questões em um semestre (data limite inclusiva, fuso local)."""
+
+    class Tipo(models.TextChoices):
+        INTEGRADA = "INTEGRADA", "Envio — Prova Integrada"
+        REPOSICAO = "REPOSICAO", "Envio — Reposição"
+        REENVIO = "REENVIO", "Reenvio após revisão"
+
+    semestre = models.ForeignKey("questoes.Semestre", on_delete=models.CASCADE, related_name="prazos_envio")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    data_limite = models.DateField()
+
+    class Meta:
+        ordering = ["semestre_id", "data_limite"]
+        constraints = [models.UniqueConstraint(fields=["semestre", "tipo"], name="prazo_unico_por_tipo")]
+        verbose_name = "prazo de envio"
+        verbose_name_plural = "prazos de envio"
+
+    def __str__(self):
+        return f"{self.semestre} · {self.get_tipo_display()} · {self.data_limite:%d/%m/%Y}"
