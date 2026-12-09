@@ -1,0 +1,48 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · ELABORAÇÃO E REVISÃO</p>
+    <h1>Elaboração e revisão de questões</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">
+        {% for item in semestres %}<option value="{{ item.nome }}" {% if semestre and item.pk == semestre.pk %}selected{% endif %}>{{ item.nome }}</option>{% endfor %}
+      </select>
+      <button type="submit">Atualizar</button>
+      {% if pode_exportar and semestre %}<a href="{% url 'qualidade:elaboracao_csv' %}?semestre={{ semestre.nome|urlencode }}">Exportar CSV</a>{% endif %}
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>{% elif not dados %}<p>Nenhum semestre cadastrado.</p>{% else %}
+  <section class="audit-section" aria-labelledby="h-prazos">
+    <h2 id="h-prazos">Envios e prazos</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Prova</th><th scope="col">Prazo</th><th scope="col">Questões</th><th scope="col">Fora do prazo</th><th scope="col">%</th><th scope="col">Sem data de envio</th></tr></thead>
+      <tbody>{% for linha in dados.atrasos %}<tr>
+        <th scope="row">{{ linha.prova }}</th>
+        <td>{% if linha.prazo %}{{ linha.prazo|date:"d/m/Y" }}{% else %}não cadastrado{% endif %}</td>
+        <td>{{ linha.total }}</td>
+        <td>{% if linha.atrasadas is None %}—{% else %}{{ linha.atrasadas }}{% endif %}</td>
+        <td>{% if linha.pct_atrasadas is None %}—{% else %}{{ linha.pct_atrasadas }}%{% endif %}</td>
+        <td>{{ linha.sem_data }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="helptext">Questões “Integrada e Reposição” são avaliadas pelo prazo da Prova Integrada. Simulado e Residência não entram.</p>
+  </section>
+  <section class="audit-section" aria-labelledby="h-dif">
+    <h2 id="h-dif">Dificuldade prevista pelo elaborador</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Nível</th><th scope="col">Questões</th><th scope="col">%</th></tr></thead>
+      <tbody>{% for linha in dados.dificuldade %}<tr><th scope="row">{{ linha.rotulo }}</th><td>{{ linha.total }}</td><td>{{ linha.pct }}%</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="audit-section" aria-labelledby="h-rev">
+    <h2 id="h-rev">Situação da revisão</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Situação</th><th scope="col">Questões</th><th scope="col">%</th></tr></thead>
+      <tbody>{% for linha in dados.revisao %}<tr><th scope="row">{{ linha.rotulo }}</th><td>{{ linha.total }}</td><td>{{ linha.pct }}%</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p>Ajustes encaminhados: <strong>{{ dados.encaminhados.reenviadas }}</strong> de {{ dados.encaminhados.com_orientacao }} questões com orientação ({{ dados.encaminhados.pct }}%). Conta questões reenviadas depois de receber “aprovada com sugestões” ou “precisa de revisões”.</p>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

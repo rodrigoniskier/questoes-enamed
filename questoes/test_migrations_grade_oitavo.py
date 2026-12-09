@@ -30,7 +30,9 @@ class EighthPeriodMigrationTests(TransactionTestCase):
             for componente in periodo.componentes.filter(nome__endswith="(turmas C e D)"):
                 componente.numero_questoes_prova += 1
                 componente.save(update_fields=["numero_questoes_prova"])
-            questao = Questao.objects.create(componente=legal, enunciado="Questão preservada")
+            # O esquema está na migração 0020: usa o modelo histórico, sem colunas posteriores.
+            QuestaoHistorica = executor.loader.project_state(before).apps.get_model("questoes", "Questao")
+            questao = QuestaoHistorica.objects.create(componente_id=legal.pk, enunciado="Questão preservada")
             ids = set(periodo.componentes.values_list("pk", flat=True))
             antigo = Semestre.objects.create(nome="2026.1", ativo=False)
             antigo_cd = Periodo.objects.create(nome="8º Período (turmas C e D)", semestre=antigo)

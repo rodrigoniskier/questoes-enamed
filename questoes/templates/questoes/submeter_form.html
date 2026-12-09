@@ -93,6 +93,31 @@
                         </div>
                     </div>
 
+                    <div class="glass-effect rounded-2xl p-6 shadow-xl border border-white/20 space-y-4">
+                        <div class="border-b border-gray-200 dark:border-gray-700 pb-3">
+                            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Classificação da questão <span class="text-sm font-normal text-gray-600 dark:text-gray-300">(opcional)</span></h2>
+                            <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">Ajuda a coordenação a equilibrar a prova. Pode deixar em branco.</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <label for="{{ questao_form.tema.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tema</label>
+                                {{ questao_form.tema }}{{ questao_form.tema.errors }}
+                            </div>
+                            <div>
+                                <label for="{{ questao_form.dificuldade_prevista.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dificuldade prevista</label>
+                                {{ questao_form.dificuldade_prevista }}{{ questao_form.dificuldade_prevista.errors }}
+                            </div>
+                            <div>
+                                <label for="{{ questao_form.bloom_elaborador.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Taxonomia de Bloom</label>
+                                {{ questao_form.bloom_elaborador }}{{ questao_form.bloom_elaborador.errors }}
+                            </div>
+                            <div class="md:col-span-3">
+                                <label for="{{ questao_form.referencial.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Referencial bibliográfico</label>
+                                {{ questao_form.referencial }}{{ questao_form.referencial.errors }}
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                         <div class="glass-effect rounded-2xl p-6 shadow-xl border border-white/20">
                             <h2 id="titulo-metas" class="text-xl font-semibold text-gray-900 dark:text-white mb-4">Meta de Contribuição</h2>

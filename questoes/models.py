@@ -100,6 +100,23 @@ class Questao(models.Model):
         ("ASSERCAO_RAZAO", "Asserção-Razão"),
     ]
 
+    DIFICULDADE_PREVISTA_CHOICES = [
+        ("EF", "Extremamente fácil"),
+        ("F", "Fácil"),
+        ("M", "Média"),
+        ("D", "Difícil"),
+        ("ED", "Extremamente difícil"),
+    ]
+
+    BLOOM_CHOICES = [
+        ("LE", "Lembrar"),
+        ("CO", "Compreender"),
+        ("AP", "Aplicar"),
+        ("AN", "Analisar"),
+        ("AV", "Avaliar"),
+        ("CR", "Criar"),
+    ]
+
     USO_PROVA_CHOICES = [
         ("INTEGRADA", "Apenas Prova Integrada"),
         ("SIMULADO", "Apenas Simulado"),
@@ -114,6 +131,15 @@ class Questao(models.Model):
     componente = models.ForeignKey(ComponenteCurricular, on_delete=models.CASCADE, related_name="questoes")
     tipo_questao = models.CharField(max_length=20, choices=TIPO_QUESTAO_CHOICES, default="RESPOSTA_UNICA")
     uso_prova = models.CharField(max_length=20, choices=USO_PROVA_CHOICES, default="INTEGRADA")
+    # Classificação informada pelo elaborador (opcional; não bloqueia o envio).
+    tema = models.CharField("Tema", max_length=200, blank=True, default="")
+    dificuldade_prevista = models.CharField(
+        "Dificuldade prevista", max_length=2, choices=DIFICULDADE_PREVISTA_CHOICES, blank=True, default=""
+    )
+    bloom_elaborador = models.CharField(
+        "Taxonomia de Bloom (elaborador)", max_length=2, choices=BLOOM_CHOICES, blank=True, default=""
+    )
+    referencial = models.TextField("Referencial bibliográfico", blank=True, default="")
     combinacoes_personalizadas = models.JSONField(
         "Combinações finais A–D",
         default=list,

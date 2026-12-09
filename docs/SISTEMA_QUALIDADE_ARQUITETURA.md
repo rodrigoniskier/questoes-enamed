@@ -60,7 +60,7 @@ Todo registro analítico carrega `semestre` para permitir comparação longitudi
 | Modelo | Campos principais |
 |---|---|
 | `PrazoEnvio` | semestre, `uso_prova` (Integrada/Reposição/Reenvio), data-limite. Base de "enviadas após o prazo" com `Questao.enviada_em`. Para 2026.2 a minuta fixa: envio 19/10, análise NAPED até 30/10, reenvio 06/11, reposição 09/11. Questões antigas sem data ("Não registrada") ficam fora do cálculo e contadas à parte. |
-| `DadosElaborador` | questão (1:1): `tema`, nível de dificuldade previsto (5 níveis do Manual), Bloom segundo o elaborador, referencial indicado aos estudantes. São os campos que o Manual (item 3.4) já exige na entrega do item e que a plataforma de submissão ainda não coleta. Entram como campos novos, aditivos, no formulário. |
+| `DadosElaborador` (decisão PR 2: implementado como quatro campos opcionais direto em `Questao`, sem tabela 1:1, por ser mais simples e atômico) | `tema`, nível de dificuldade previsto (5 níveis do Manual), Bloom segundo o elaborador, referencial indicado aos estudantes. São os campos que o Manual (item 3.4) já exige na entrega do item e que a plataforma de submissão ainda não coleta. Entram como campos novos, aditivos, no formulário. |
 | `CriterioChecklist` | código, aplica-se a (todos/resposta única/múltipla/asserção-razão), grupo (técnico/pedagógico), texto, fonte, versão, ativo. Catálogo versionado e editável pelo NAPED; carga inicial na seção 7. |
 | `AvaliacaoChecklist` | decisão (`DecisaoPreAuditoria`), critério, `atendido`. Só critérios **não atendidos** são marcados, como pedido. |
 | `ObservacaoNaped` | decisão, texto livre. Visível apenas com a permissão NAPED. |
