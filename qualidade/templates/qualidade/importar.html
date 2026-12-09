@@ -1,0 +1,23 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · IMPORTAÇÃO</p>
+    <h1>Importar leitura óptica</h1>
+    <p>Envie a planilha de correção (.xlsx, abas “Correção” e “Respostas”). Nada é gravado até você revisar a prévia e confirmar. O CPF não é armazenado.</p>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  {% if erro %}<p role="alert">{{ erro }}</p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="audit-form">{% csrf_token %}
+    <div class="audit-field"><label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if valores.semestre == s.nome or not valores.semestre and ativo and s.pk == ativo.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></div>
+    <div class="audit-field"><label for="n_alternativas">Alternativas por questão (2026.2: 4)</label>
+      <input id="n_alternativas" name="n_alternativas" type="number" min="3" max="5" value="{{ valores.n_alternativas }}"></div>
+    <div class="audit-field"><label for="anuladas">Questões anuladas (números separados por vírgula; deixe vazio se nenhuma)</label>
+      <input id="anuladas" name="anuladas" type="text" inputmode="numeric" maxlength="200" value="{{ valores.anuladas }}"></div>
+    <div class="audit-field"><label for="planilha">Planilha (.xlsx, até 5 MB)</label>
+      <input id="planilha" name="planilha" type="file" accept=".xlsx"></div>
+    <button type="submit">Analisar e ver prévia</button>
+  </form>
+</main>
+{% endblock %}
