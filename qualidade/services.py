@@ -115,4 +115,70 @@ def indicadores(semestre):
         "revisao": revisao,
         "total": total_rev,
         "encaminhados": ajustes_encaminhados(semestre),
+        "checklist": resumo_checklist(semestre),
     }
+
+
+def criterios_aplicaveis(questao):
+    """Critérios ativos que valem para o tipo da questão (TODOS + o específico do tipo)."""
+    from .criterios import APLICACAO_POR_TIPO, TODOS
+    from .models import CriterioChecklist
+
+    especifico = APLICACAO_POR_TIPO.get(questao.tipo_questao)
+    return CriterioChecklist.objects.filter(ativo=True, aplicacao__in=[TODOS, especifico])
+
+
+def salvar_checklist(questao, usuario, respostas, observacao=""):
+    """Grava o check list e a observação de forma atômica. `respostas` mapeia número → situação.
+
+    Levanta ValidationError se houver critério fora do tipo da questão ou situação inválida.
+    Critérios ausentes em `respostas` ficam sem avaliação.
+    """
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+
+    from .models import AvaliacaoChecklist, ObservacaoNaped
+
+    validos = dict(AvaliacaoChecklist.Situacao.choices)
+    criterios = {c.numero: c for c in criterios_aplicaveis(questao)}
+    for numero, situacao in respostas.items():
+        if numero not in criterios:
+            raise ValidationError("Critério não se aplica a este tipo de questão.")
+        if situacao not in validos:
+            raise ValidationError("Situação inválida.")
+    observacao = (observacao or "").strip()
+    if len(observacao) > 5000:
+        raise ValidationError("A observação deve ter no máximo 5.000 caracteres.")
+    with transaction.atomic():
+        for numero, situacao in respostas.items():
+            AvaliacaoChecklist.objects.update_or_create(
+                questao=questao,
+                criterio=criterios[numero],
+                defaults={"situacao": situacao, "avaliador": usuario},
+            )
+        if observacao:
+            ObservacaoNaped.objects.create(questao=questao, texto=observacao, autor=usuario)
+
+
+def resumo_checklist(semestre):
+    """Por critério: quantas questões atendem, não atendem ou não se aplicam (entre as avaliadas)."""
+    from .models import AvaliacaoChecklist, CriterioChecklist
+
+    contagem = {}
+    avaliacoes = AvaliacaoChecklist.objects.filter(questao__componente__periodo__semestre=semestre)
+    for linha in avaliacoes.values("criterio_id", "situacao").annotate(n=Count("pk")):
+        contagem.setdefault(linha["criterio_id"], {})[linha["situacao"]] = linha["n"]
+    linhas = []
+    for criterio in CriterioChecklist.objects.filter(ativo=True):
+        c = contagem.get(criterio.pk, {})
+        aplicadas = c.get("ATENDE", 0) + c.get("NAO_ATENDE", 0)
+        linhas.append(
+            {
+                "numero": criterio.numero,
+                "texto": criterio.texto,
+                "atende": c.get("ATENDE", 0),
+                "nao_atende": c.get("NAO_ATENDE", 0),
+                "pct_atende": _percentual(c.get("ATENDE", 0), aplicadas) if aplicadas else None,
+            }
+        )
+    return linhas

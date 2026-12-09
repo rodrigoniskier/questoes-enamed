@@ -1,0 +1,35 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CHECK LIST NAPED</p>
+    <h1>Questão #{{ questao.pk }} · {{ questao.componente.nome }}</h1>
+    <p><a href="{% url 'qualidade:checklist_lista' %}">Voltar à lista</a></p>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}{% endif %}
+  <section class="audit-section" aria-label="Questão">
+    {% if questao.texto_base %}<p>{{ questao.texto_base|linebreaksbr }}</p>{% endif %}
+    <p><strong>{{ questao.enunciado|linebreaksbr }}</strong></p>
+    {% if questao.proposicao_dois %}<p>{{ questao.proposicao_dois|linebreaksbr }}</p>{% endif %}
+    <ol type="A">{% for a in questao.alternativas.all %}<li>{{ a.texto }}{% if a.eh_correta %} <em>(correta)</em>{% endif %}</li>{% endfor %}</ol>
+  </section>
+  <form method="post" class="audit-form">
+    {% csrf_token %}
+    {% if erro %}<p role="alert">{{ erro }} Suas respostas foram mantidas.</p>{% endif %}
+    {% for item in itens %}
+    <fieldset class="audit-field"><legend>{{ item.criterio.numero }}. {{ item.criterio.texto }}</legend>
+      {% for codigo, rotulo in situacoes %}<label><input type="radio" name="c{{ item.criterio.numero }}" value="{{ codigo }}" {% if item.valor == codigo %}checked{% endif %}> {{ rotulo }}</label> {% endfor %}
+    </fieldset>
+    {% endfor %}
+    {% if ve_observacoes %}
+    <div class="audit-field"><label for="observacao">Nova observação interna do NAPED (não é exibida aos professores)</label>
+      <textarea id="observacao" name="observacao" rows="4" maxlength="5000">{{ observacao_digitada }}</textarea></div>
+    {% endif %}
+    <button type="submit">Salvar check list</button>
+  </form>
+  {% if ve_observacoes and observacoes %}
+  <section class="audit-section" aria-label="Observações do NAPED"><h2>Observações do NAPED</h2>
+    {% for o in observacoes %}<p>{{ o.texto|linebreaksbr }}<br><small>{{ o.autor.get_username|default:"—" }} · {{ o.criada_em|date:"d/m/Y H:i" }}</small></p>{% endfor %}
+  </section>{% endif %}
+</main>
+{% endblock %}

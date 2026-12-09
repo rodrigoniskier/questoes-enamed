@@ -1,0 +1,23 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CHECK LIST NAPED</p>
+    <h1>Check list técnico-pedagógico</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for item in semestres %}<option value="{{ item.nome }}" {% if semestre and item.pk == semestre.pk %}selected{% endif %}>{{ item.nome }}</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>{% elif not linhas %}<p>Nenhuma questão neste semestre.</p>{% else %}
+  <div class="audit-table-wrap"><table>
+    <thead><tr><th scope="col">Questão</th><th scope="col">Componente</th><th scope="col">Situação</th><th scope="col">Critérios avaliados</th></tr></thead>
+    <tbody>{% for l in linhas %}<tr>
+      <th scope="row"><a href="{% url 'qualidade:checklist_questao' l.questao.pk %}">#{{ l.questao.pk }}</a></th>
+      <td>{{ l.questao.componente.nome }}</td><td>{{ l.questao.get_status_display }}</td><td>{{ l.feitas }} de {{ l.total }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</main>
+{% endblock %}

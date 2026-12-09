@@ -1,10 +1,12 @@
 import csv
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError
 from django.db import connections
 from django.db.models import Count
 from django.http import Http404, HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
@@ -12,7 +14,7 @@ from questoes.models import Questao, Semestre
 
 from . import services
 from .auditoria import registrar_acesso
-from .models import AcessoAuditoria
+from .models import AcessoAuditoria, AvaliacaoChecklist, ObservacaoNaped
 from .routers import ALIAS_PRIVADO
 
 
@@ -109,3 +111,86 @@ def elaboracao_csv(request):
     enc = dados["encaminhados"]
     escritor.writerow(["Ajustes encaminhados", "Reenviadas após orientação", enc["reenviadas"], enc["pct"]])
     return resposta
+
+
+@_protegida("qualidade.gerenciar_classificacao")
+def checklist_lista(request):
+    semestre, nome = _semestre_escolhido(request)
+    linhas = []
+    if semestre:
+        questoes = (
+            Questao.objects.filter(componente__periodo__semestre=semestre)
+            .select_related("componente")
+            .order_by("componente__nome", "pk")
+        )
+        feitas = dict(
+            AvaliacaoChecklist.objects.filter(questao__in=questoes)
+            .values_list("questao_id")
+            .annotate(n=Count("pk"))
+        )
+        for questao in questoes:
+            linhas.append(
+                {
+                    "questao": questao,
+                    "feitas": feitas.get(questao.pk, 0),
+                    "total": services.criterios_aplicaveis(questao).count(),
+                }
+            )
+    return render(
+        request,
+        "qualidade/checklist_lista.html",
+        {
+            "semestre": semestre,
+            "semestre_invalido": bool(nome) and semestre is None,
+            "semestres": Semestre.objects.all(),
+            "linhas": linhas,
+        },
+    )
+
+
+@_protegida("qualidade.gerenciar_classificacao")
+def checklist_questao(request, pk):
+    questao = get_object_or_404(
+        Questao.objects.select_related("componente").prefetch_related("alternativas"), pk=pk
+    )
+    criterios = list(services.criterios_aplicaveis(questao))
+    ve_observacoes = request.user.has_perm("qualidade.ver_observacoes_naped")
+    erro = ""
+    if request.method == "POST":
+        respostas = {}
+        for criterio in criterios:
+            valor = request.POST.get(f"c{criterio.numero}", "")
+            if valor:
+                respostas[criterio.numero] = valor
+        observacao = request.POST.get("observacao", "") if ve_observacoes else ""
+        try:
+            services.salvar_checklist(questao, request.user, respostas, observacao)
+        except ValidationError as exc:
+            erro = " ".join(exc.messages)
+        else:
+            messages.success(request, "Check list salvo.")
+            return redirect("qualidade:checklist_questao", pk=questao.pk)
+    atuais = {a.criterio_id: a.situacao for a in AvaliacaoChecklist.objects.filter(questao=questao)}
+    itens = [
+        {
+            "criterio": c,
+            "valor": request.POST.get(f"c{c.numero}", atuais.get(c.pk, "")) if erro else atuais.get(c.pk, ""),
+        }
+        for c in criterios
+    ]
+    observacoes = (
+        ObservacaoNaped.objects.filter(questao=questao).select_related("autor") if ve_observacoes else []
+    )
+    return render(
+        request,
+        "qualidade/checklist_questao.html",
+        {
+            "questao": questao,
+            "itens": itens,
+            "situacoes": AvaliacaoChecklist.Situacao.choices,
+            "ve_observacoes": ve_observacoes,
+            "observacoes": observacoes,
+            "erro": erro,
+            "observacao_digitada": request.POST.get("observacao", "") if erro else "",
+        },
+    )
