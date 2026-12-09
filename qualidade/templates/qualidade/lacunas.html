@@ -1,0 +1,27 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · CONFIGURAÇÃO</p>
+    <h1>O que falta definir no semestre</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  <p><strong>{{ resumo.obrigatorios_pendentes }}</strong> pendências obrigatórias e <strong>{{ resumo.opcionais_pendentes }}</strong> opcionais em {{ semestre.nome }}.
+    Obrigatória: sem isso uma análise não roda. Opcional: o sistema funciona, com menos comparações.</p>
+  <div class="audit-table-wrap"><table>
+    <thead><tr><th scope="col">Área</th><th scope="col">Item</th><th scope="col">Situação</th><th scope="col">Tipo</th>{% if pode_configurar %}<th scope="col"><span class="visually-hidden">Abrir</span></th>{% endif %}</tr></thead>
+    <tbody>{% for i in itens %}<tr><th scope="row">{{ i.grupo }}</th><td>{{ i.nome }}{% if i.detalhe %}<br><small>{{ i.detalhe }}</small>{% endif %}</td>
+      <td>{% if i.definido %}Definido{% else %}<strong>Pendente</strong>{% endif %}</td>
+      <td>{% if i.obrigatorio %}Obrigatório{% else %}Opcional{% endif %}</td>
+      {% if pode_configurar %}<td>{% if i.url %}<a href="{{ i.url }}">Abrir</a>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</main>
+{% endblock %}

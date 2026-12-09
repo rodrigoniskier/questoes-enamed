@@ -332,3 +332,12 @@ validação clínica dos itens.
 - Os resultados passam a ter uma tabela de p médio por item de cada catálogo complementar, no painel e no CSV agregado, só para questões vinculadas ao banco e com classificação confirmada.
 - Por semestre, a Coordenação pode definir a nota máxima e o número padrão de alternativas (`ConfiguracaoProva`). Sem configuração, continua valendo a nota 3,0 e o número de alternativas é escolhido na importação. A fórmula da nota não muda. A configuração vale para importações novas; provas já importadas guardam a nota máxima com que foram calculadas.
 - Limites: mudar a nota máxima depois de importar não recalcula provas antigas; a regra de nota continua única para todo o sistema (só o teto é configurável).
+
+## Decisões do PR 12 (retenção de dados e lacunas de configuração)
+
+- A retenção é um comando manual, `python manage.py anonimizar_estudantes --meses N [--executar]`. O prazo é sempre informado por quem executa: não há padrão, porque a coordenação ainda não o definiu. Sem `--executar` o comando só conta (simulação); com ele, apaga nome e matrícula de quem está sem atividade (importações ou cadastro) há mais de N meses e marca `anonimizado_em`. Fazer o backup do SQLite antes de `--executar`. A execução é atômica, é auditada só com contagens e é idempotente.
+- Notas, respostas e código pseudonimizado permanecem, então painéis agregados e psicometria não mudam. O código continua sendo um pseudônimo: só deixa de poder ser ligado a uma pessoa se a chave `QUALIDADE_PSEUDONIMO_KEY` for descartada ou se CPF/RGM não existirem mais nas planilhas de origem. Isto precisa constar da política que a coordenação decidir.
+- O comando também limpa o conteúdo de prévias de importação vencidas (mais de 24 h e nunca confirmadas), que ainda guardavam nomes.
+- Estudante anonimizado sai do vínculo por nome das notas manuais; se o mesmo estudante for importado depois, o cadastro anonimizado é reaproveitado e o nome continua apagado.
+- O comando não está agendado; rodar periodicamente é decisão de implantação. Anonimização não se desfaz.
+- A tela "O que falta definir no semestre" lista, só em leitura, faixas psicométricas, metas, parâmetros da prova, prazos, catálogos vazios e provas importadas sem prova gerada correspondente, separando pendências obrigatórias das opcionais. Se o banco de resultados falhar, a tela omite essa verificação em vez de quebrar.

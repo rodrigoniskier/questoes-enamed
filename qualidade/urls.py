@@ -27,5 +27,6 @@ urlpatterns = [
     path("desenvolvimento/acao/<int:pk>/", views.desenvolvimento_acao, name="desenvolvimento_editar"),
     path("catalogo/", views.catalogo_matriz, name="catalogo"),
     path("configuracao-prova/", views.configuracao_prova, name="configuracao_prova"),
+    path("lacunas/", views.lacunas_painel, name="lacunas"),
     path("elaboracao.csv", views.elaboracao_csv, name="elaboracao_csv"),
 ]
