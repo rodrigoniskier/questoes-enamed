@@ -287,7 +287,7 @@ validação clínica dos itens.
 
 - A identidade do estudante é o HMAC do **CPF** (o RGM está ausente na maioria dos cartões; o CPF consta em todos). O CPF nunca é gravado; o RGM, quando existe, é guardado em `Estudante.matricula`. Um estudante que apareça só com RGM em uma prova e só com CPF em outra vira dois cadastros: limitação conhecida, a ser tratada na unificação manual.
 - Fluxo: planilha `.xlsx` (abas "Correção" e "Respostas") → pré-análise com anuladas informadas pelo usuário → prévia sem gravar resultados → confirmação com recibo (`ImportacaoRegistro`). Confirmar duas vezes não duplica; erros de validação impedem a confirmação; a prévia expira em 24 h e o conteúdo dela é apagado ao confirmar ou cancelar.
-- Nota = 3,0 × acertos ÷ questões marcadas e não anuladas (como na planilha original). A prévia compara "Marcadas" da planilha com o recalculado e avisa divergências.
+- Nota = 3,0 × acertos ÷ (questões marcadas e válidas + anuladas), como na planilha original: questão anulada vale acerto para todos, mesmo em branco (regra confirmada pela coordenação; antes do PR 17 as anuladas ficavam fora do cálculo). Importações anteriores mantêm a nota que foi gravada. A prévia compara "Marcadas" da planilha com o recalculado e avisa divergências.
 - Observações da planilha original (que citam nomes) não são importadas.
 - Fora deste PR: notas manuais (Desblocados e Reposição) e as análises psicométricas.
 
@@ -376,3 +376,9 @@ validação clínica dos itens.
 - Os limiares de resultados (KR-20 e p médio) dependem das faixas da psicometria e do banco de resultados; sem eles, ou se a leitura falhar, o painel mostra um aviso e mantém os alertas de elaboração.
 - A seção "Alertas por limiar" entra no relatório (Excel, Word e PDF) e o item aparece, como opcional, em "O que falta definir". Migração aditiva `0012_limiares_alerta` (nada a fazer além do `migrate` do deploy).
 - Limites: só comparação simples contra limiar; não há severidade, histórico de alertas nem notificação por e-mail. Os valores a adotar são decisão do conselho pedagógico.
+
+## Decisões do PR 17 (anulada vale acerto)
+
+- Por decisão da coordenação, a questão anulada vale acerto para todos os estudantes, mesmo em branco, e entra no cálculo: nota = nota máxima × acertos ÷ (questões marcadas e válidas + anuladas). Brancos comuns continuam fora do cálculo. É a regra da planilha de correção da leitura óptica da P5A.
+- Vale para novas importações. Notas já gravadas não são recalculadas; para recalcular seria preciso reimportar (o sistema recusa o mesmo arquivo duas vezes), então qualquer correção de importação anterior deve ser combinada antes.
+- A psicometria (dificuldade, discriminação, KR-20) continua deixando as questões anuladas fora, porque medem o comportamento das questões válidas.
