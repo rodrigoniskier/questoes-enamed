@@ -143,3 +143,91 @@ class ObservacaoNaped(models.Model):
 
     class Meta:
         ordering = ["-criada_em", "-pk"]
+
+
+class ItemMatriz(models.Model):
+    """Item do catálogo da Matriz de Referência Comum (Portaria Inep nº 478/2025)."""
+
+    class Tipo(models.TextChoices):
+        AREA = "AREA", "Área de formação (art. 3º)"
+        COMPETENCIA = "COMPETENCIA", "Competência (art. 6º)"
+        CENARIO = "CENARIO", "Cenário (art. 7º)"
+        DOMINIO = "DOMINIO", "Domínio de conteúdo (art. 8º)"
+
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    numero = models.PositiveSmallIntegerField()
+    texto = models.TextField()
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["tipo", "numero"]
+        constraints = [models.UniqueConstraint(fields=["tipo", "numero"], name="item_matriz_unico")]
+        verbose_name = "item da matriz"
+        verbose_name_plural = "itens da matriz"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.numero}"
+
+
+class ClassificacaoQuestao(models.Model):
+    """Classificação cognitiva e curricular de uma questão, proposta (IA) ou feita por humano."""
+
+    class Processo(models.TextChoices):
+        LEMBRAR = "LE", "Lembrar"
+        COMPREENDER = "CO", "Compreender"
+        APLICAR = "AP", "Aplicar"
+        ANALISAR = "AN", "Analisar"
+        AVALIAR = "AV", "Avaliar"
+        CRIAR = "CR", "Criar"
+
+    class Dimensao(models.TextChoices):
+        FACTUAL = "FA", "Factual"
+        CONCEITUAL = "CN", "Conceitual"
+        PROCEDIMENTAL = "PR", "Procedimental"
+        METACOGNITIVO = "ME", "Metacognitivo"
+
+    questao = models.OneToOneField("questoes.Questao", on_delete=models.CASCADE, related_name="classificacao")
+    processo = models.CharField(max_length=2, choices=Processo.choices)
+    dimensao = models.CharField(max_length=2, choices=Dimensao.choices, blank=True, default="")
+    justificativa = models.TextField(max_length=3000)
+    area = models.ForeignKey(
+        ItemMatriz,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        limit_choices_to={"tipo": "AREA"},
+    )
+    competencia = models.ForeignKey(
+        ItemMatriz,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        limit_choices_to={"tipo": "COMPETENCIA"},
+    )
+    cenario = models.ForeignKey(
+        ItemMatriz,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        limit_choices_to={"tipo": "CENARIO"},
+    )
+    dominios = models.ManyToManyField(ItemMatriz, blank=True, related_name="+")
+    proposta_ia = models.JSONField(default=dict, blank=True, editable=False)
+    modelo_ia = models.CharField(max_length=60, blank=True, default="", editable=False)
+    confirmado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+    confirmado_em = models.DateTimeField(null=True, blank=True, editable=False)
+    atualizada_em = models.DateTimeField(auto_now=True)
+
+    @property
+    def confirmada(self):
+        return self.confirmado_em is not None

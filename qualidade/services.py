@@ -116,6 +116,7 @@ def indicadores(semestre):
         "total": total_rev,
         "encaminhados": ajustes_encaminhados(semestre),
         "checklist": resumo_checklist(semestre),
+        "classificacao": resumo_classificacao(semestre),
     }
 
 
@@ -182,3 +183,35 @@ def resumo_checklist(semestre):
             }
         )
     return linhas
+
+
+def resumo_classificacao(semestre):
+    """Bloom confirmado pelo NAPED, concordância com o elaborador e concordância com a IA."""
+    from .models import ClassificacaoQuestao
+
+    confirmadas = ClassificacaoQuestao.objects.filter(
+        questao__componente__periodo__semestre=semestre, confirmado_em__isnull=False
+    ).select_related("questao")
+    total = confirmadas.count()
+    por_processo = {c: 0 for c, _ in ClassificacaoQuestao.Processo.choices}
+    com_elaborador = iguais = com_ia = iguais_ia = 0
+    for c in confirmadas:
+        por_processo[c.processo] += 1
+        if c.questao.bloom_elaborador:
+            com_elaborador += 1
+            iguais += c.questao.bloom_elaborador == c.processo
+        if c.proposta_ia:
+            com_ia += 1
+            iguais_ia += c.proposta_ia.get("processo") == c.processo
+    distribuicao = [
+        {"rotulo": rotulo, "total": por_processo[codigo], "pct": _percentual(por_processo[codigo], total)}
+        for codigo, rotulo in ClassificacaoQuestao.Processo.choices
+    ]
+    return {
+        "total": total,
+        "distribuicao": distribuicao,
+        "com_elaborador": com_elaborador,
+        "pct_elaborador": _percentual(iguais, com_elaborador),
+        "com_ia": com_ia,
+        "pct_ia": _percentual(iguais_ia, com_ia),
+    }
