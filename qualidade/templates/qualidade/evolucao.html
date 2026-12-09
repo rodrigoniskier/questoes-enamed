@@ -1,0 +1,17 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · EVOLUÇÃO</p>
+    <h1>Evolução da dificuldade média por componente</h1>
+    {% if pode_exportar and dados.semestres %}<p><a href="{% url 'qualidade:evolucao_csv' %}">Exportar CSV</a></p>{% endif %}
+  </header>
+  {% if not dados.semestres %}<p>Nenhum semestre com prova importada e faixas da psicometria definidas.</p>{% else %}
+  <div class="audit-table-wrap"><table>
+    <thead><tr><th scope="col">Componente</th>{% for s in dados.semestres %}<th scope="col">{{ s }}</th>{% endfor %}<th scope="col">Variação</th></tr></thead>
+    <tbody>{% for l in dados.linhas %}<tr><th scope="row">{{ l.componente }}</th>{% for v in l.valores %}<td>{% if v is None %}—{% else %}{{ v|floatformat:2 }}{% endif %}</td>{% endfor %}<td>{% if l.variacao is None %}—{% else %}{{ l.variacao|floatformat:2 }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="helptext">p médio é a proporção média de acertos nas questões vinculadas ao componente. Provas de semestres diferentes têm questões diferentes: variações indicam tendência, não comparação direta de desempenho dos estudantes.</p>
+  {% endif %}
+</main>
+{% endblock %}

@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connections
 from django.db.models import Count
 from django.http import Http404, HttpResponse
@@ -16,7 +16,7 @@ from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import blueprint, classificacao, importador, leitura, psicometria, services
+from . import blueprint, classificacao, desempenho, importador, leitura, psicometria, services
 from .auditoria import registrar_acesso
 from .importador import ImportacaoRecusada
 from .models import (
@@ -28,7 +28,7 @@ from .models import (
     MetaBlueprint,
     ObservacaoNaped,
 )
-from .resultados.models import ImportacaoRegistro
+from .resultados.models import ImportacaoRegistro, ResultadoManual, ResultadoProva
 from .routers import ALIAS_PRIVADO
 
 logger = logging.getLogger(__name__)
@@ -630,3 +630,130 @@ def blueprint_metas(request):
             "campos_bloom": [(c, rotulos_bloom[c], bloom.get(c, "")) for c in BLOOM_CHAVES],
         },
     )
+
+
+def _fmt(valor):
+    return "" if valor is None else f"{valor:.3f}"
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def resultados_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    contexto = {
+        "semestre": semestre,
+        "semestres": Semestre.objects.all(),
+        "semestre_invalido": bool(nome) and semestre is None,
+        "pode_exportar": request.user.has_perm("qualidade.exportar_agregado"),
+        "dados": None,
+        "turmas": [],
+        "manuais": {},
+    }
+    if semestre:
+        contexto["dados"] = desempenho.por_dimensao(semestre)
+        contexto["turmas"], contexto["manuais"] = desempenho.por_turma(semestre.nome)
+    return render(request, "qualidade/resultados.html", contexto)
+
+
+@_protegida("qualidade.exportar_agregado")
+def resultados_csv(request):
+    semestre, _ = _semestre_escolhido(request)
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    dados = desempenho.por_dimensao(semestre)
+    turmas, _ = desempenho.por_turma(semestre.nome)
+    registrar_acesso(
+        request.user, AcessoAuditoria.Acao.EXPORTAR_AGREGADO, "resultados", {"semestre": semestre.nome}
+    )
+    resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = f'attachment; filename="resultados-{semestre.nome}.csv"'
+    resposta.write("﻿")
+    escritor = csv.writer(resposta, delimiter=";")
+    escritor.writerow(
+        ["Dimensão", "Categoria", "Questões / estudantes", "Dificuldade média (p) / nota média"]
+    )
+    for chave, rotulo in (
+        ("componentes", "Componente"),
+        ("competencias", "Competência"),
+        ("blooms", "Bloom"),
+    ):
+        for linha in (dados or {}).get(chave, []):
+            escritor.writerow([rotulo, linha["rotulo"], linha["questoes"], _fmt(linha["p_medio"])])
+    for turma in turmas:
+        escritor.writerow(["Turma", turma["turma"], turma["n"], turma["media"]])
+    return resposta
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def evolucao_painel(request):
+    return render(
+        request,
+        "qualidade/evolucao.html",
+        {
+            "dados": desempenho.evolucao(),
+            "pode_exportar": request.user.has_perm("qualidade.exportar_agregado"),
+        },
+    )
+
+
+@_protegida("qualidade.exportar_agregado")
+def evolucao_csv(request):
+    dados = desempenho.evolucao()
+    registrar_acesso(request.user, AcessoAuditoria.Acao.EXPORTAR_AGREGADO, "evolucao", {})
+    resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = 'attachment; filename="evolucao-por-componente.csv"'
+    resposta.write("﻿")
+    escritor = csv.writer(resposta, delimiter=";")
+    escritor.writerow(["Componente", *dados["semestres"], "Variação no último semestre"])
+    for linha in dados["linhas"]:
+        escritor.writerow(
+            [linha["componente"], *[_fmt(v) for v in linha["valores"]], _fmt(linha["variacao"])]
+        )
+    return resposta
+
+
+def _celula_segura(valor):
+    """Evita que o Excel execute fórmulas em textos digitados por terceiros."""
+    texto = str(valor)
+    return "'" + texto if texto[:1] in "=+-@\t\r" else texto
+
+
+@_protegida("qualidade.exportar_identificado")
+def exportar_notas(request):
+    if not request.user.has_perm("qualidade.ver_dados_identificados"):
+        raise PermissionDenied
+    semestre, nome = _semestre_escolhido(request)
+    if request.method != "POST":
+        return render(
+            request,
+            "qualidade/exportar_notas.html",
+            {"semestre": semestre, "semestres": Semestre.objects.all()},
+        )
+    semestre = Semestre.objects.filter(nome=request.POST.get("semestre", "")).first()
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    base = "resultados"
+    linhas = []
+    for r in (
+        ResultadoProva.objects.using(base)
+        .filter(prova__semestre=semestre.nome)
+        .select_related("prova", "estudante")
+    ):
+        linhas.append((r.prova.turma, "LEITURA", r.estudante.nome, r.estudante.matricula or "", r.nota))
+    for m in ResultadoManual.objects.using(base).filter(semestre=semestre.nome).select_related("estudante"):
+        linhas.append((m.turma, m.tipo, m.estudante.nome, m.estudante.matricula or "", m.nota))
+    linhas.sort(key=lambda linha: (linha[0], linha[2]))
+    registrar_acesso(
+        request.user,
+        AcessoAuditoria.Acao.EXPORTAR_IDENTIFICADO,
+        "notas",
+        {"semestre": semestre.nome, "linhas": len(linhas)},
+    )
+    resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = f'attachment; filename="notas-{semestre.nome}.csv"'
+    resposta["Cache-Control"] = "no-store"
+    resposta.write("﻿")
+    escritor = csv.writer(resposta, delimiter=";")
+    escritor.writerow(["Turma", "Tipo", "Nome", "Matrícula", "Nota"])
+    for turma, tipo, nome_estudante, matricula, nota in linhas:
+        escritor.writerow([_celula_segura(turma), tipo, _celula_segura(nome_estudante), matricula, nota])
+    return resposta

@@ -17,5 +17,10 @@ urlpatterns = [
     path("psicometria/configurar/", views.psicometria_configurar, name="psicometria_configurar"),
     path("blueprint/", views.blueprint_painel, name="blueprint"),
     path("blueprint/metas/", views.blueprint_metas, name="blueprint_metas"),
+    path("resultados/", views.resultados_painel, name="resultados"),
+    path("resultados.csv", views.resultados_csv, name="resultados_csv"),
+    path("evolucao/", views.evolucao_painel, name="evolucao"),
+    path("evolucao.csv", views.evolucao_csv, name="evolucao_csv"),
+    path("exportar-notas/", views.exportar_notas, name="exportar_notas"),
     path("elaboracao.csv", views.elaboracao_csv, name="elaboracao_csv"),
 ]
