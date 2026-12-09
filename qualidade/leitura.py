@@ -50,14 +50,19 @@ def arredondar(valor):
 
 
 def calcular(respostas, gabarito, anuladas, nota_maxima=NOTA_MAXIMA):
-    """Marcadas/acertos/nota considerando só questões marcadas e não anuladas."""
+    """Marcadas, acertos e nota. Questão anulada vale acerto para todos, mesmo em branco.
+
+    Os demais brancos ficam fora do cálculo: nota = máxima × acertos ÷ (marcadas válidas + anuladas).
+    """
     marcadas = sum(1 for r in respostas if r != "-")
     no_calculo = acertos = 0
     for numero, (resposta, correta) in enumerate(zip(respostas, gabarito, strict=True), start=1):
-        if resposta == "-" or numero in anuladas:
-            continue
-        no_calculo += 1
-        acertos += resposta == correta
+        if numero in anuladas:
+            no_calculo += 1
+            acertos += 1
+        elif resposta != "-":
+            no_calculo += 1
+            acertos += resposta == correta
     nota = arredondar(nota_maxima * acertos / no_calculo) if no_calculo else Decimal("0.00")
     return {"marcadas": marcadas, "no_calculo": no_calculo, "acertos": acertos, "nota": nota}
 

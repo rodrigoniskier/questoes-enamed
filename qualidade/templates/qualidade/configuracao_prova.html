@@ -4,7 +4,7 @@
   <header class="audit-heading">
     <p class="eyebrow">QUALIDADE · CONFIGURAÇÃO</p>
     <h1>Parâmetros da prova · {{ semestre.nome }}</h1>
-    <p>Nota máxima e número de alternativas valem para novas importações do semestre. A fórmula não muda: nota máxima × acertos ÷ questões marcadas e não anuladas. Sem configuração, vale a nota máxima 3,0.</p>
+    <p>Nota máxima e número de alternativas valem para novas importações do semestre. A fórmula: nota máxima × acertos ÷ (questões marcadas + anuladas). Questão anulada vale acerto para todos, mesmo em branco. Sem configuração, vale a nota máxima 3,0.</p>
     <form method="get" class="audit-filters"><label for="semestre">Semestre</label>
       <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
       <button type="submit">Abrir</button></form>

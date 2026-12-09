@@ -381,7 +381,7 @@ class ConfiguracaoProva(models.Model):
     """Parâmetros da prova de um semestre, definidos pela coordenação (opcional).
 
     Sem configuração, valem a nota máxima 3,0 e a escolha manual do número de alternativas.
-    A fórmula da nota (nota máxima × acertos ÷ questões marcadas e não anuladas) não muda.
+    A fórmula da nota é nota máxima × acertos ÷ (questões marcadas + anuladas); anulada vale acerto para todos.
     """
 
     semestre = models.OneToOneField("questoes.Semestre", on_delete=models.CASCADE, related_name="+")

@@ -78,15 +78,20 @@ class CalculoETransformacaoTests(SimpleTestCase):
             self.assertEqual(codigo_cpf(cpf), codigo_cpf(f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"))
             self.assertNotIn(cpf[:6], codigo_cpf(cpf))
 
-    def test_nota_ignora_brancos_e_anuladas(self):
+    def test_nota_anulada_vale_acerto_e_brancos_ficam_fora(self):
         c = leitura.calcular("ABCDAB", "ABCDAB", set())
         self.assertEqual((c["acertos"], c["no_calculo"], c["nota"]), (6, 6, Decimal("3.00")))
         c = leitura.calcular("A-CDAA", "ABCDAB", {6})
         self.assertEqual(
-            (c["marcadas"], c["no_calculo"], c["acertos"], c["nota"]), (5, 4, 4, Decimal("3.00"))
+            (c["marcadas"], c["no_calculo"], c["acertos"], c["nota"]), (5, 5, 5, Decimal("3.00"))
         )
         c = leitura.calcular("BBBBBB", "ABCDAB", {1, 2, 3, 4, 5, 6})
-        self.assertEqual((c["no_calculo"], c["nota"]), (0, Decimal("0.00")))
+        self.assertEqual((c["no_calculo"], c["acertos"], c["nota"]), (6, 6, Decimal("3.00")))
+        # anulada em branco ou errada vale acerto; branco comum fica fora do cálculo
+        c = leitura.calcular("-B-DAA", "ABCDAB", {1})
+        self.assertEqual(
+            (c["marcadas"], c["no_calculo"], c["acertos"], c["nota"]), (4, 5, 4, Decimal("2.40"))
+        )
 
 
 class ImportacaoTestCase(TestCase):
@@ -136,7 +141,7 @@ class ImportadorTests(ImportacaoTestCase):
         self.assertEqual(ProvaAplicada.objects.using(db).get().anuladas, [6])
         self.assertEqual(again.payload, {})
         bia = ResultadoProva.objects.using(db).get(estudante__matricula="25491920")
-        self.assertEqual((bia.acertos, bia.nota), (5, Decimal("3.00")))  # Q6 errada, mas anulada: 5 de 5
+        self.assertEqual((bia.acertos, bia.nota), (6, Decimal("3.00")))  # Q6 errada, mas anulada: vale acerto
 
     def test_cpf_nunca_e_armazenado(self):
         registro = self.previa()
