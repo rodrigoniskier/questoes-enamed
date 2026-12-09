@@ -1,0 +1,32 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · RELATÓRIOS</p>
+    <h1>Exportar relatório do semestre</h1>
+    <p>Relatório com dados agregados (sem identificação de estudantes) em Excel, Word ou PDF. Escolha o relatório completo ou apenas as seções desejadas.</p>
+    <form method="get" class="audit-filters"><label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Abrir</button></form>
+  </header>
+  {% if messages %}{% for m in messages %}<p role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ m }}</p>{% endfor %}{% endif %}
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  <form method="post" class="audit-form">{% csrf_token %}
+    <input type="hidden" name="semestre" value="{{ semestre.nome }}">
+    <fieldset class="audit-field"><legend>Escopo</legend>
+      <label class="audit-opcao"><input type="radio" name="escopo" value="completo" checked> Relatório completo (todas as seções)</label>
+      <label class="audit-opcao"><input type="radio" name="escopo" value="parcial"> Só as seções marcadas abaixo</label></fieldset>
+    <fieldset class="audit-field"><legend>Seções (para o relatório parcial)</legend>
+      {% for chave, titulo in secoes %}<label class="audit-opcao"><input type="checkbox" name="secoes" value="{{ chave }}"> {{ titulo }}</label>{% endfor %}</fieldset>
+    <fieldset class="audit-field"><legend>Formato</legend>
+      <label class="audit-opcao"><input type="radio" name="formato" value="xlsx" checked> Excel (.xlsx)</label>
+      <label class="audit-opcao"><input type="radio" name="formato" value="docx"> Word (.docx)</label>
+      <label class="audit-opcao"><input type="radio" name="formato" value="pdf"> PDF (.pdf)</label></fieldset>
+    <button type="submit">Gerar relatório</button>
+  </form>
+  <p class="helptext">Seções sem dados (por exemplo, psicometria sem faixas definidas) saem com um aviso, em vez de números inventados. Cada exportação fica registrada na auditoria.</p>
+  {% endif %}
+</main>
+{% endblock %}
