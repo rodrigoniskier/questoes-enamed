@@ -268,3 +268,39 @@ class MetaBlueprint(models.Model):
     bloom = models.JSONField(default=dict, blank=True)
     atualizado_por = models.CharField(max_length=150, editable=False)
     atualizado_em = models.DateTimeField(auto_now=True)
+
+
+class AcaoDesenvolvimento(models.Model):
+    """Ação do Plano de Desenvolvimento Docente de um semestre.
+
+    O plano é coletivo: parte de indicadores agregados e não guarda dados de docentes individuais.
+    Sugestões do sistema são só pontos de partida; a ação existe apenas depois que uma pessoa a salva.
+    """
+
+    class Tema(models.TextChoices):
+        CHECKLIST = "CHECKLIST", "Qualidade técnico-pedagógica (check list)"
+        PRAZOS = "PRAZOS", "Cumprimento de prazos"
+        BLOOM = "BLOOM", "Níveis cognitivos (Bloom)"
+        PSICOMETRIA = "PSICOMETRIA", "Dificuldade e discriminação"
+        OUTRO = "OUTRO", "Outro"
+
+    class Situacao(models.TextChoices):
+        PLANEJADA = "PLANEJADA", "Planejada"
+        REALIZADA = "REALIZADA", "Realizada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    semestre = models.ForeignKey("questoes.Semestre", on_delete=models.CASCADE, related_name="+")
+    tema = models.CharField(max_length=12, choices=Tema.choices)
+    titulo = models.CharField(max_length=160)
+    descricao = models.TextField(blank=True)
+    indicador_origem = models.CharField("Indicador que motivou a ação", max_length=300, blank=True)
+    publico = models.CharField("Público", max_length=160, blank=True)
+    responsavel = models.CharField("Responsável", max_length=160, blank=True)
+    prazo = models.DateField(null=True, blank=True)
+    situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.PLANEJADA)
+    criado_por = models.CharField(max_length=150, editable=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["situacao", "prazo", "pk"]
