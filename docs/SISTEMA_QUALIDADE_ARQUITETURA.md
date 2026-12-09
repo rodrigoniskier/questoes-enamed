@@ -350,3 +350,13 @@ validação clínica dos itens.
 - Textos digitados por pessoas (títulos de ações, por exemplo) são neutralizados contra injeção de fórmulas no Excel e escapados no PDF.
 - Novas dependências: `python-docx` e `reportlab` (fixadas em `requirements.txt`; `pip-audit` sem vulnerabilidades conhecidas). Instalar com `pip install -r requirements.txt` antes de recarregar o app.
 - Limites: o PDF usa a fonte padrão, sem gráficos; o relatório é de tabelas e avisos. Não há modelo institucional (cabeçalho, logotipo, assinatura): isso depende de a coordenação definir o padrão.
+
+## Decisões do PR 14 (painel gráfico interativo)
+
+- O painel gráfico (`/app/qualidade/graficos/`) desenha, no navegador, gráficos a partir de um endpoint JSON só de agregados (`graficos/dados/`), com a mesma permissão dos painéis agregados e sem cache. O JSON nunca contém nome, matrícula ou resposta de estudante. Gráficos: situação da revisão, check list, dificuldade prevista × observada × meta, Bloom × meta, dificuldade × discriminação, dificuldade média por componente, competência, Bloom e catálogos complementares, nota por turma e evolução entre semestres.
+- Interatividade: filtros de semestre e prova, dica de valor, ocultar séries pela legenda e, nos gráficos de dificuldade média, clicar na barra para listar as questões da categoria (prova, número, p e classe; sem texto da questão).
+- Acessibilidade: cada gráfico tem descrição, `aria-label` e uma tabela equivalente ("Ver como tabela"); a paleta é segura para daltonismo e as linhas usam tracejados diferentes; respeita a preferência de movimento reduzido.
+- Biblioteca: Chart.js 4.6.3 (licença MIT), servida pelo próprio sistema em `qualidade/static/qualidade/vendor/`, sem CDN nem chamada externa. Todo texto é inserido por `textContent`, nunca por HTML.
+- Sem faixas da psicometria, não há dificuldade observada, dispersão nem médias por dimensão: o painel avisa em vez de inventar. Metas só aparecem quando definidas. Provas ou turmas abaixo do mínimo de estudantes configurado geram aviso de cautela.
+- `desempenho.itens_vinculados` passou a concentrar a leitura das questões vinculadas ao banco, usada tanto pelas médias por dimensão quanto pelo painel.
+- Limites: não é um construtor livre de painéis; os gráficos são os definidos aqui. Depende de JavaScript (há `noscript` apontando para as tabelas e o relatório). Os gráficos ainda não entram no PDF e no Word (próximo PR).

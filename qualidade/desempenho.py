@@ -26,13 +26,14 @@ def _tabela(acumulado, ordem=None):
     return sorted(linhas, key=ordem or (lambda linha: linha["rotulo"]))
 
 
-def por_dimensao(semestre):
-    """p médio por componente, competência e processo de Bloom, somando todas as provas do semestre."""
-    if not ConfiguracaoPsicometria.objects.filter(semestre=semestre).exists():
-        return None
-    componentes, competencias, blooms, complementos = {}, {}, {}, {}
-    sem_vinculo = total = 0
-    provas = 0
+def itens_vinculados(semestre):
+    """Questões não anuladas das provas do semestre, com o que se sabe do banco de questões.
+
+    Devolve (itens, provas, total, sem_vinculo). Cada item traz a prova, o número, p, a classe e,
+    quando há vínculo, componente, competência, Bloom e itens dos catálogos complementares.
+    """
+    itens = []
+    sem_vinculo = total = provas = 0
     for codigo in services.grupos_de_prova(semestre.nome):
         dados = blueprint.montar(semestre, codigo)
         if dados is None:
@@ -45,13 +46,35 @@ def por_dimensao(semestre):
             if linha["questao"] is None:
                 sem_vinculo += 1
                 continue
-            componentes.setdefault(linha["questao"].componente.nome, []).append(linha["p"])
-            if linha["competencia"] is not None:
-                competencias.setdefault(f"Competência {linha['competencia']}", []).append(linha["p"])
-            for tipo, rotulo in linha["complementos"]:
-                complementos.setdefault(tipo, {}).setdefault(rotulo, []).append(linha["p"])
-            if linha["bloom_naped"]:
-                blooms.setdefault(linha["bloom_naped"], []).append(linha["p"])
+            itens.append(
+                {
+                    "prova": codigo,
+                    "numero": linha["numero"],
+                    "p": linha["p"],
+                    "classe": linha["classe"],
+                    "componente": linha["questao"].componente.nome,
+                    "competencia": linha["competencia"],
+                    "bloom": linha["bloom_naped"],
+                    "complementos": linha["complementos"],
+                }
+            )
+    return itens, provas, total, sem_vinculo
+
+
+def por_dimensao(semestre):
+    """p médio por componente, competência e processo de Bloom, somando todas as provas do semestre."""
+    if not ConfiguracaoPsicometria.objects.filter(semestre=semestre).exists():
+        return None
+    itens, provas, total, sem_vinculo = itens_vinculados(semestre)
+    componentes, competencias, blooms, complementos = {}, {}, {}, {}
+    for item in itens:
+        componentes.setdefault(item["componente"], []).append(item["p"])
+        if item["competencia"] is not None:
+            competencias.setdefault(f"Competência {item['competencia']}", []).append(item["p"])
+        for tipo, rotulo in item["complementos"]:
+            complementos.setdefault(tipo, {}).setdefault(rotulo, []).append(item["p"])
+        if item["bloom"]:
+            blooms.setdefault(item["bloom"], []).append(item["p"])
     return {
         "provas": provas,
         "questoes": total,
