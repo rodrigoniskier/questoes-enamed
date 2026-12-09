@@ -382,3 +382,11 @@ validação clínica dos itens.
 - Por decisão da coordenação, a questão anulada vale acerto para todos os estudantes, mesmo em branco, e entra no cálculo: nota = nota máxima × acertos ÷ (questões marcadas e válidas + anuladas). Brancos comuns continuam fora do cálculo. É a regra da planilha de correção da leitura óptica da P5A.
 - Vale para novas importações. Notas já gravadas não são recalculadas; para recalcular seria preciso reimportar (o sistema recusa o mesmo arquivo duas vezes), então qualquer correção de importação anterior deve ser combinada antes.
 - A psicometria (dificuldade, discriminação, KR-20) continua deixando as questões anuladas fora, porque medem o comportamento das questões válidas.
+
+## Decisões do PR 18 (recálculo de notas importadas)
+
+- Comando `manage.py recalcular_notas --semestre S [--prova CÓDIGO] [--executar]` refaz marcadas, acertos e nota das provas de leitura óptica já importadas com a regra vigente (anulada vale acerto). Usa só o que a importação guardou: respostas, gabarito, anuladas e nota máxima da prova. Não altera nome, matrícula, código, respostas nem as notas manuais.
+- Sem `--executar` é só simulação: imprime, por prova, quantas notas mudariam e a média antes e depois. Com `--executar`, cada prova é gravada em uma transação; se falhar, a prova volta ao estado anterior. Prova com respostas incompatíveis com o gabarito é ignorada com aviso e não impede as demais.
+- É idempotente: rodar de novo não muda nada. Fica um registro de auditoria só com contagens (semestre, provas, notas alteradas); a saída do comando também não traz dado de estudante.
+- Procedimento recomendado: backup do SQLite, simulação, conferência das médias e só então `--executar`. O comando não faz o backup sozinho.
+- Limite: o comando não substitui a regra de importação; novas importações já usam a regra nova desde o PR 17.
