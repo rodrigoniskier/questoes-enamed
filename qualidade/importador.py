@@ -84,7 +84,11 @@ def _estudantes_da_aplicacao(semestre):
     """Estudantes com leitura óptica no semestre, por nome normalizado (para vincular notas manuais)."""
     mapa = {}
     resultados = ResultadoProva.objects.using(ALIAS).filter(prova__semestre=semestre)
-    for estudante in Estudante.objects.using(ALIAS).filter(resultados__in=resultados).distinct():
+    for estudante in (
+        Estudante.objects.using(ALIAS)
+        .filter(resultados__in=resultados, anonimizado_em__isnull=True)
+        .distinct()
+    ):
         mapa.setdefault(normalizar_nome(estudante.nome), []).append(estudante)
     return mapa
 

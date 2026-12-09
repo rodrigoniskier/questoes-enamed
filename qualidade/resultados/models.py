@@ -13,6 +13,7 @@ class Estudante(models.Model):
     matricula = models.CharField(max_length=12, unique=True, null=True, blank=True, editable=False)
     nome = models.CharField(max_length=200)
     criado_em = models.DateTimeField(auto_now_add=True)
+    anonimizado_em = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["codigo"]

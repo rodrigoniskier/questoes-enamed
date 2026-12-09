@@ -23,6 +23,7 @@ from . import (
     desempenho,
     desenvolvimento,
     importador,
+    lacunas,
     leitura,
     psicometria,
     services,
@@ -997,4 +998,24 @@ def configuracao_prova(request):
         request,
         "qualidade/configuracao_prova.html",
         {"semestre": semestre, "semestres": Semestre.objects.all(), "valores": valores, "erro": erro},
+    )
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def lacunas_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    itens = []
+    if semestre:
+        itens = lacunas.levantar(semestre, banco_privado_ok=_banco_privado_disponivel())
+    return render(
+        request,
+        "qualidade/lacunas.html",
+        {
+            "semestre": semestre,
+            "semestres": Semestre.objects.all(),
+            "semestre_invalido": bool(nome) and semestre is None,
+            "itens": itens,
+            "resumo": lacunas.resumo(itens),
+            "pode_configurar": request.user.has_perm("qualidade.gerenciar_configuracao"),
+        },
     )
