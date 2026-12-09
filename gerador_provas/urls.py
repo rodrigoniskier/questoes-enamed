@@ -9,6 +9,7 @@ urlpatterns = [
     # URL do admin
     path("admin/", admin.site.urls),
     path("app/pre-auditoria/", include("pre_auditoria.urls")),
+    path("app/qualidade/", include("qualidade.urls")),
     # URLs da app 'questoes' (existente)
     path("app/", include("questoes.urls")),
     # --- NOVA LINHA ADICIONADA ---
