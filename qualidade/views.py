@@ -1,6 +1,7 @@
 import csv
 import logging
 import re
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.contrib import messages
@@ -10,15 +11,22 @@ from django.db import connections
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import classificacao, importador, leitura, services
+from . import classificacao, importador, leitura, psicometria, services
 from .auditoria import registrar_acesso
 from .importador import ImportacaoRecusada
-from .models import AcessoAuditoria, AvaliacaoChecklist, ClassificacaoQuestao, ItemMatriz, ObservacaoNaped
+from .models import (
+    AcessoAuditoria,
+    AvaliacaoChecklist,
+    ClassificacaoQuestao,
+    ConfiguracaoPsicometria,
+    ItemMatriz,
+    ObservacaoNaped,
+)
 from .resultados.models import ImportacaoRegistro
 from .routers import ALIAS_PRIVADO
 
@@ -380,4 +388,152 @@ def importar_previa(request, pk):
             "diverge_anuladas": sorted(r.get("sugeridas", [])) != sorted(r.get("anuladas", [])),
             "pode_confirmar": registro.estado == "PREVIA" and not r.get("erros"),
         },
+    )
+
+
+def _analise_psicometrica(request):
+    """Resolve semestre, configuração e grupo escolhido; devolve (contexto parcial, resultado ou None)."""
+    semestre, nome = _semestre_escolhido(request)
+    contexto = {
+        "semestre": semestre,
+        "semestres": Semestre.objects.all(),
+        "semestre_invalido": bool(nome) and semestre is None,
+        "pode_configurar": request.user.has_perm("qualidade.gerenciar_configuracao"),
+        "pode_exportar": request.user.has_perm("qualidade.exportar_agregado"),
+        "config": None,
+        "grupos": {},
+        "codigo": "",
+        "erro": "",
+    }
+    if semestre is None:
+        return contexto, None
+    contexto["config"] = ConfiguracaoPsicometria.objects.filter(semestre=semestre).first()
+    contexto["grupos"] = {
+        c: [p.turma for p in ps] for c, ps in services.grupos_de_prova(semestre.nome).items()
+    }
+    codigo = request.GET.get("prova", "") or next(iter(contexto["grupos"]), "")
+    contexto["codigo"] = codigo
+    if contexto["config"] is None or not codigo:
+        return contexto, None
+    try:
+        grupo = services.carregar_grupo(semestre.nome, codigo)
+    except ValueError as exc:
+        contexto["erro"] = str(exc)
+        return contexto, None
+    if grupo is None:
+        contexto["erro"] = "Prova não encontrada neste semestre."
+        return contexto, None
+    config = contexto["config"]
+    resultado = psicometria.analisar(
+        grupo["gabarito"],
+        grupo["respostas"],
+        grupo["anuladas"],
+        config.cortes,
+        float(config.discriminacao_minima),
+        config.n_minimo,
+    )
+    resultado["grupo"] = grupo
+    return contexto, resultado
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def psicometria_painel(request):
+    contexto, resultado = _analise_psicometrica(request)
+    contexto["resultado"] = resultado
+    return render(request, "qualidade/psicometria.html", contexto)
+
+
+@_protegida("qualidade.exportar_agregado")
+def psicometria_csv(request):
+    contexto, resultado = _analise_psicometrica(request)
+    if resultado is None:
+        raise Http404("Análise indisponível.")
+    registrar_acesso(
+        request.user,
+        AcessoAuditoria.Acao.EXPORTAR_AGREGADO,
+        "psicometria",
+        {"semestre": contexto["semestre"].nome, "prova": contexto["codigo"]},
+    )
+    resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = 'attachment; filename="psicometria.csv"'
+    resposta.write("﻿")
+    escritor = csv.writer(resposta, delimiter=";")
+    escritor.writerow(
+        [
+            "Questão",
+            "Gabarito",
+            "Dificuldade (p)",
+            "Classe",
+            "% em branco",
+            "Discriminação (r)",
+            "Índice D",
+            "Alertas",
+        ]
+    )
+    for item in resultado["itens"]:
+        if item["anulada"]:
+            escritor.writerow([item["numero"], "", "", "Anulada", "", "", "", ""])
+            continue
+        r = "" if item["r_pb"] is None else f"{item['r_pb']:.3f}"
+        escritor.writerow(
+            [
+                item["numero"],
+                item["gabarito"],
+                f"{item['p']:.3f}",
+                item["classe"],
+                f"{item['pct_branco']:.1f}",
+                r,
+                f"{item['d']:.3f}",
+                " | ".join(item["alertas"]),
+            ]
+        )
+    return resposta
+
+
+@_protegida("qualidade.gerenciar_configuracao")
+def psicometria_configurar(request):
+    semestre, nome = _semestre_escolhido(request)
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    atual = ConfiguracaoPsicometria.objects.filter(semestre=semestre).first()
+    erro = ""
+    campos = ("corte_1", "corte_2", "corte_3", "corte_4", "discriminacao_minima", "n_minimo")
+    valores = {c: (str(getattr(atual, c)) if atual else "") for c in campos}
+    if request.method == "POST":
+        valores = {c: request.POST.get(c, "").strip().replace(",", ".") for c in campos}
+        try:
+            numeros = [Decimal(valores[c]) for c in campos[:5]]
+            n_min = int(valores["n_minimo"])
+        except (InvalidOperation, ValueError):
+            erro = "Preencha todos os campos com números."
+        else:
+            cortes = numeros[:4]
+            if not (Decimal(0) < cortes[0] < cortes[1] < cortes[2] < cortes[3] < Decimal(1)):
+                erro = "Os quatro cortes devem ser crescentes, entre 0 e 1 (exclusive)."
+            elif not Decimal(0) <= numeros[4] < Decimal(1):
+                erro = "A discriminação mínima deve estar entre 0 e 1."
+            elif not 2 <= n_min <= 1000:
+                erro = "O mínimo de estudantes deve estar entre 2 e 1000."
+        if not erro:
+            ConfiguracaoPsicometria.objects.update_or_create(
+                semestre=semestre,
+                defaults={
+                    "corte_1": numeros[0],
+                    "corte_2": numeros[1],
+                    "corte_3": numeros[2],
+                    "corte_4": numeros[3],
+                    "discriminacao_minima": numeros[4],
+                    "n_minimo": n_min,
+                    "atualizado_por": request.user.get_username(),
+                },
+            )
+            registrar_acesso(
+                request.user, AcessoAuditoria.Acao.CONFIGURAR, "psicometria", {"semestre": semestre.nome}
+            )
+            messages.success(request, "Configuração salva.")
+            return redirect(f"{reverse('qualidade:psicometria')}?semestre={semestre.nome}")
+    return render(
+        request,
+        "qualidade/psicometria_configurar.html",
+        {"semestre": semestre, "valores": valores, "erro": erro},
     )

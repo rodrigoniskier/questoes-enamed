@@ -231,3 +231,26 @@ class ClassificacaoQuestao(models.Model):
     @property
     def confirmada(self):
         return self.confirmado_em is not None
+
+
+class ConfiguracaoPsicometria(models.Model):
+    """Faixas de dificuldade e limites da análise de um semestre, definidos pela coordenação/NDE.
+
+    Não há valores padrão: a análise só roda depois de configurada.
+    """
+
+    semestre = models.OneToOneField("questoes.Semestre", on_delete=models.CASCADE, related_name="+")
+    corte_1 = models.DecimalField("Extremamente difícil abaixo de", max_digits=4, decimal_places=3)
+    corte_2 = models.DecimalField("Difícil abaixo de", max_digits=4, decimal_places=3)
+    corte_3 = models.DecimalField("Média abaixo de", max_digits=4, decimal_places=3)
+    corte_4 = models.DecimalField(
+        "Fácil abaixo de (acima: extremamente fácil)", max_digits=4, decimal_places=3
+    )
+    discriminacao_minima = models.DecimalField(max_digits=4, decimal_places=3)
+    n_minimo = models.PositiveSmallIntegerField("Mínimo de estudantes para análise confiável")
+    atualizado_por = models.CharField(max_length=150, editable=False)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    @property
+    def cortes(self):
+        return [float(self.corte_1), float(self.corte_2), float(self.corte_3), float(self.corte_4)]
