@@ -1,0 +1,24 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUESTÕES MEDICINA · QUALIDADE DA AVALIAÇÃO</p>
+    <h1>Sistema integrado de gestão da qualidade da avaliação</h1>
+    <p>Fase 1: Prova Integrada. Os módulos serão liberados por etapas; esta página mostra apenas o estado atual do sistema.</p>
+  </header>
+  <section aria-label="Questões do semestre ativo" class="audit-metrics">
+    {% if semestre %}
+      <div class="audit-metric"><span>Semestre ativo</span><strong>{{ semestre.nome }}</strong></div>
+      <div class="audit-metric"><span>Questões</span><strong>{{ total_questoes }}</strong></div>
+      {% for rotulo, total in status %}<div class="audit-metric"><span>{{ rotulo }}</span><strong>{{ total }}</strong></div>{% endfor %}
+    {% else %}
+      <p>Nenhum semestre ativo cadastrado.</p>
+    {% endif %}
+  </section>
+  <section class="audit-section" aria-label="Estado do sistema">
+    <h2>Estado do sistema</h2>
+    <p>Banco de resultados dos estudantes: <strong>{% if banco_privado_ok %}disponível{% else %}indisponível; verifique o log e a configuração{% endif %}</strong>.</p>
+    <p>Em construção: importação da leitura óptica, análise psicométrica, classificação das questões e painéis.</p>
+  </section>
+</main>
+{% endblock %}

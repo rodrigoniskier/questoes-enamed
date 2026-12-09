@@ -79,7 +79,7 @@ Todo registro analítico carrega `semestre` para permitir comparação longitudi
 
 | Modelo | Campos principais |
 |---|---|
-| `Estudante` | código pseudonimizado (HMAC da matrícula com chave do `.env`), matrícula (RGM), nome, período, turma. Matrícula e nome só aparecem com a permissão de identificação. **CPF não é importado nem guardado**: o RGM identifica o estudante, e minimizar dados reduz o risco. |
+| `Estudante` | código pseudonimizado (HMAC da matrícula com a chave `QUALIDADE_PSEUDONIMO_KEY` do `.env`), matrícula (RGM) e nome. Período e turma mudam a cada semestre e ficam nos registros de prova aplicada, não no cadastro. Matrícula e nome só aparecem com a permissão de identificação. Implementado no PR 1. **CPF não é importado nem guardado**: o RGM identifica o estudante, e minimizar dados reduz o risco. |
 | `ProvaAplicada` | semestre, `ProvaGerada` (id), código do gabarito, turma, tipo, data, nº de questões. |
 | `AnulacaoQuestao` | prova aplicada, posição, `questao_id`, motivo, decisão (quem/quando). Preenchida **antes da análise** (etapa obrigatória, seção 5). As anuladas saem da psicometria e entram no cálculo da nota conforme a regra institucional. |
 | `ResultadoManual` | prova aplicada, estudante (ou nome não resolvido), turma, nota, origem (`DESBLOQUEADO`, `REPOSICAO`), observação, conferido_por. Para provas corrigidas manualmente: só a nota, sem respostas por questão. Entram na distribuição de notas, **nunca** na psicometria dos itens. |

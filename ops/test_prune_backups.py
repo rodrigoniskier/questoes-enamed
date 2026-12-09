@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ops.prune_backups import main, podar
 
-SUFIXOS = (".sqlite3", ".counts.json", ".env", ".wsgi.py", "-media.tar.gz")
+SUFIXOS = (".sqlite3", "-resultados.sqlite3", ".counts.json", ".env", ".wsgi.py", "-media.tar.gz")
 
 
 class PodaBackupsTests(unittest.TestCase):
@@ -27,9 +27,9 @@ class PodaBackupsTests(unittest.TestCase):
         self.conjunto("0000001", "20261103T000000Z")
         self.conjunto("aaaaaa2", "20261117T000000Z")
         removidos = podar(self.dir, 2)
-        self.assertEqual(len(removidos), 5)
+        self.assertEqual(len(removidos), 6)
         restantes = self.nomes()
-        self.assertEqual(len(restantes), 10)
+        self.assertEqual(len(restantes), 12)
         self.assertFalse(any("20261101" in n for n in restantes))
 
     def test_nunca_remove_o_ultimo_nem_arquivos_alheios(self):
@@ -45,13 +45,13 @@ class PodaBackupsTests(unittest.TestCase):
     def test_simulacao_nao_apaga_e_all_desativa(self):
         self.conjunto("a1", "20261101T000000Z")
         self.conjunto("b2", "20261102T000000Z")
-        self.assertEqual(len(podar(self.dir, 1, simular=True)), 5)
-        self.assertEqual(len(self.nomes()), 10)
+        self.assertEqual(len(podar(self.dir, 1, simular=True)), 6)
+        self.assertEqual(len(self.nomes()), 12)
         self.assertEqual(main([str(self.dir), "all"]), 0)
-        self.assertEqual(len(self.nomes()), 10)
+        self.assertEqual(len(self.nomes()), 12)
         self.assertEqual(main([str(self.dir), "0"]), 2)
         self.assertEqual(main([str(self.dir), "1"]), 0)
-        self.assertEqual(len(self.nomes()), 5)
+        self.assertEqual(len(self.nomes()), 6)
 
     def test_nao_segue_links_simbolicos(self):
         alvo = self.dir / "fora.txt"

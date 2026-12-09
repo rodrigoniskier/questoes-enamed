@@ -20,7 +20,7 @@ read -r -p "Digite EXCLUIR $BACKUP_NAME para confirmar: " confirmation
 [[ "$confirmation" == "EXCLUIR $BACKUP_NAME" ]] || { printf 'Cancelado; nada foi removido.\n'; exit 0; }
 rm -- "$BACKUP_PATH"
 backup_prefix="${BACKUP_PATH%.sqlite3}"
-for associated in "$backup_prefix.counts.json" "$backup_prefix.env" "$backup_prefix.wsgi.py" "$backup_prefix-media.tar.gz"; do
+for associated in "$backup_prefix.counts.json" "$backup_prefix.env" "$backup_prefix.wsgi.py" "$backup_prefix-media.tar.gz" "$backup_prefix-resultados.sqlite3"; do
     [[ ! -f "$associated" ]] || rm -- "$associated"
 done
 printf 'Backup selecionado removido após autorização explícita.\n'

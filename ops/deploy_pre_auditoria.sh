@@ -89,6 +89,30 @@ with open(manifest_path, "x", encoding="utf-8") as manifest:
 PY
 chmod 600 "$BACKUP_PATH" "$MANIFEST_PATH"
 printf 'Backup privado verificado: %s\n' "$BACKUP_PATH"
+# Banco privado de resultados dos estudantes (se já existir): backup consistente no mesmo conjunto.
+RESULTADOS_PATH="$(DJANGO_SETTINGS_MODULE=gerador_provas.settings "$PYTHON" -c 'import django; django.setup(); from django.conf import settings; print(settings.DATABASES["resultados"]["NAME"])')"
+RESULTADOS_BACKUP="${BACKUP_PATH%.sqlite3}-resultados.sqlite3"
+if [[ -f "$RESULTADOS_PATH" ]]; then
+    "$PYTHON" - "$RESULTADOS_PATH" "$RESULTADOS_BACKUP" <<'PY'
+import sqlite3
+import sys
+from urllib.parse import quote
+
+source_path, backup_path = sys.argv[1:]
+source = sqlite3.connect(f"file:{quote(source_path)}?mode=ro", uri=True)
+target = sqlite3.connect(backup_path)
+try:
+    source.backup(target)
+    check = target.execute("PRAGMA integrity_check").fetchone()[0]
+    if check != "ok":
+        raise SystemExit(f"Backup do banco de resultados inválido: {check}")
+finally:
+    target.close()
+    source.close()
+PY
+    chmod 600 "$RESULTADOS_BACKUP"
+    printf 'Backup privado do banco de resultados verificado: %s\n' "$RESULTADOS_BACKUP"
+fi
 if [[ -d "$MEDIA_ROOT" ]]; then
     tar -czf "$MEDIA_ARCHIVE" -C "$MEDIA_ROOT" .
     tar -tzf "$MEDIA_ARCHIVE" >/dev/null
@@ -118,6 +142,7 @@ printf 'Cópia privada do WSGI: %s\n' "$WSGI_BACKUP"
 
 "$PYTHON" manage.py migrate --plan
 "$PYTHON" manage.py migrate --noinput
+"$PYTHON" manage.py migrate --database resultados --noinput
 "$PYTHON" manage.py collectstatic --noinput
 "$PYTHON" manage.py check
 "$PYTHON" manage.py showmigrations pre_auditoria

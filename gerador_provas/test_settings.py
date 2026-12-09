@@ -14,8 +14,17 @@ DATABASES = {
         "NAME": ":memory:",
         "TEST": {"NAME": str(Path(tempfile.gettempdir()) / f"questoes-enamed-tests-{os.getpid()}.sqlite3")},
         "OPTIONS": {"timeout": 20},
-    }
+    },
+    "resultados": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+        "TEST": {
+            "NAME": str(Path(tempfile.gettempdir()) / f"questoes-enamed-resultados-{os.getpid()}.sqlite3")
+        },
+        "OPTIONS": {"timeout": 20},
+    },
 }
+QUALIDADE_PSEUDONIMO_KEY = "chave-de-teste-isolada-nao-usar-em-producao-0123456789"
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 GEMINI_API_KEY = ""
 SESSION_COOKIE_SECURE = False

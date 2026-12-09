@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     "questoes.apps.QuestoesConfig",
     "bulk_submit",
     "pre_auditoria.apps.PreAuditoriaConfig",
+    "qualidade.apps.QualidadeConfig",
+    "qualidade.resultados.apps.ResultadosConfig",
     "django_cleanup.apps.CleanupConfig",
 ]
 
@@ -64,8 +66,16 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.getenv("DJANGO_DATABASE_PATH", str(BASE_DIR / "db.sqlite3")),
-    }
+    },
+    # Dados pessoais de estudantes: arquivo separado, fora do Git, das mídias e dos estáticos.
+    "resultados": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": os.getenv("RESULTADOS_DATABASE") or str(BASE_DIR / "private" / "resultados.sqlite3"),
+    },
 }
+DATABASE_ROUTERS = ["qualidade.routers.BancoPrivadoRouter"]
+# Chave do código pseudonimizado dos estudantes; não derive de SECRET_KEY nem a troque sem migrar os códigos.
+QUALIDADE_PSEUDONIMO_KEY = os.getenv("QUALIDADE_PSEUDONIMO_KEY", "")
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",

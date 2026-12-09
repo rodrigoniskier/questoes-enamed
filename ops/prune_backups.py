@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 CONJUNTO = re.compile(
-    r"^(pre_auditoria-[0-9a-f]+-(\d{8}T\d{6}Z))(\.sqlite3|\.counts\.json|\.env|\.wsgi\.py|-media\.tar\.gz)$"
+    r"^(pre_auditoria-[0-9a-f]+-(\d{8}T\d{6}Z))(\.sqlite3|-resultados\.sqlite3|\.counts\.json|\.env|\.wsgi\.py|-media\.tar\.gz)$"
 )
 
 
