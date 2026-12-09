@@ -1,8 +1,8 @@
 # Sistema Integrado de Gestão da Qualidade da Avaliação — arquitetura da Fase 1
 
 Status: proposta para aprovação (revisada em 09/12/2026 após análise do Manual de Elaboração de Provas
-2024, da minuta de orientações 2026.2, das planilhas de leitura óptica, da Resolução CNE/CES nº 3/2025 e do
-Edital Enamed nº 71/2026). Nada está implementado.
+2024, da minuta de orientações 2026.2, das planilhas de leitura óptica, da Resolução CNE/CES nº 3/2025, do
+Edital Enamed nº 71/2026 e da Portaria Inep nº 478/2025). Nada está implementado.
 Autorização do projeto: coordenação do curso. Contas locais do Django, sem login institucional.
 
 ## 1. Decisão
@@ -65,13 +65,13 @@ Todo registro analítico carrega `semestre` para permitir comparação longitudi
 | `AvaliacaoChecklist` | decisão (`DecisaoPreAuditoria`), critério, `atendido`. Só critérios **não atendidos** são marcados, como pedido. |
 | `ObservacaoNaped` | decisão, texto livre. Visível apenas com a permissão NAPED. |
 | `ClassificacaoQuestao` | questão (1:1), processo cognitivo (Lembrar…Criar), dimensão do conhecimento, justificativa da operação cognitiva exigida, fonte (`IA`/`HUMANO`), confirmado_por, confirmado_em, modelo/versão do prompt. O Bloom do elaborador (`DadosElaborador`) fica separado, para medir a concordância entre elaborador e NAPED. |
-| `MatrizReferencia` | descritores: competência, perfil do egresso, nível de atenção, eixo transversal, tarefa clínica, área de formação. Cadastro por semestre/versão. |
+| `MatrizReferencia` | descritores por tipo, com versão e fonte. Carga inicial da **Portaria Inep nº 478/2025**: 7 áreas de formação (art. 3º: Clínica Médica, Cirurgia Geral, Ginecologia e Obstetrícia, Pediatria, Medicina da Família e Comunidade, Saúde Mental, Saúde Coletiva), 7 itens do perfil (art. 5º), 15 competências (art. 6º), 6 redes/cenários (art. 7º) e 21 conteúdos (art. 8º); mais as 27 competências das DCN 2025 (art. 8º da Resolução CNE/CES 3/2025) para o alinhamento ao PPC. Também aceita eixo transversal e tarefa clínica, que a Portaria não lista e a coordenação define. |
 | `ClassificacaoMatriz` | questão, descritor, tipo; permite várias por questão (integração de saberes). |
 | `Blueprint` / `BlueprintLinha` | importado da planilha de blueprint: período, disciplina, competência, objetivo, área, instrumento, Bloom, ciclo. |
 | `MetaComponente` | semestre, período/turma, componente, nº de questões previsto. Na Fase 1 vem do Quadro 1 da minuta (e de `questoes/data/grade_2026_2.json`, que já traz as metas por componente). |
 | `MetaBlueprint` | **parâmetro definido pelo usuário antes da análise**: semestre, dimensão (competência, área, processo de Bloom, nível de atenção, eixo, dificuldade, tipo de questão), categoria e proporção ou número esperado. Sem meta cadastrada, o painel mostra só o avaliado e a mensagem "meta não definida", sem inventar comparação. Padrão de dificuldade: composição do Manual. |
 | `EncomendaItem` | matriz de encomenda do Manual (Apêndice A): tema, elemento do item, sugestão de construção, tipo, nível de dificuldade, professor, referencial. Opcional; permite comparar o encomendado com o item recebido. |
-| `FaixaDificuldade` | limites parametrizáveis. Padrão: >95 extremamente fácil; >75–95 fácil; >50–75 média; 30–50 difícil; <30 extremamente difícil. A validação pelo NDE é registrada. Também guarda a **composição-alvo do Manual** (50% média, 20% fáceis, 20% difíceis, 5% extremamente difíceis, 5% extremamente fáceis) para comparar planejado, previsto pelo professor e observado. |
+| `FaixaDificuldade` | limites parametrizáveis, **definidos pelo usuário em uma etapa de configuração antes de gerar a análise** (ver seção 6). Valor sugerido, ainda não validado pelo NDE: >95 extremamente fácil; >75–95 fácil; >50–75 média; 30–50 difícil; <30 extremamente difícil. Versionada, com status (proposta/validada pelo NDE), quem alterou e quando. Também guarda a **composição-alvo do Manual** (50% média, 20% fáceis, 20% difíceis, 5% extremamente difíceis, 5% extremamente fáceis) para comparar planejado, previsto pelo professor e observado. |
 | `ImportacaoRegistro` | recibo único durável: hash do arquivo, tipo, semestre, contagens, usuário, data, status. Impede reimportar o mesmo arquivo. |
 | `IndicadorSemestre` | cache agregado de psicometria por questão e semestre (sem dados pessoais). |
 
@@ -154,6 +154,12 @@ que atraem os melhores estudantes. Questões anuladas (em 2026.2, por exemplo, q
 psicometria e registradas em `AnulacaoQuestao`; gabarito alterado após a aplicação exige novo registro e
 recálculo.
 
+**Configuração prévia das faixas.** Antes da primeira análise de um semestre, o usuário confirma na tela
+de configuração as faixas de dificuldade (o sistema pré-preenche a sugestão, marcada como "proposta, não
+validada pelo NDE") e as metas do blueprint. A análise não roda sem essa confirmação. Cada análise guarda a
+versão das faixas usada, de modo que relatórios antigos continuam reproduzíveis quando o NDE mudar os
+limites; reclassificar um semestre com outras faixas é uma ação explícita.
+
 A psicometria usa só os cartões lidos (aba `Respostas`). Resultados manuais não entram nela. Limite real:
 com turmas pequenas as estimativas são instáveis. A tela mostra o N e sinaliza amostras
 pequenas; a interpretação cabe ao NDE.
@@ -234,7 +240,8 @@ cognitivo. Nada disso é criado na Fase 1 além de manter as chaves compatíveis
 | Cobertura curricular e blueprint | `BlueprintLinha` × questões classificadas |
 | Tipo de questão | `Questao.tipo_questao` |
 | Aderência ao formato Enamed | % de itens de resposta única com quatro alternativas (o Edital Enamed 71/2026 prevê 100 questões de múltipla escolha, 4 alternativas, uma resposta correta); resposta múltipla e asserção-razão aparecem à parte |
-| Competências das DCN 2025 | os 27 incisos do art. 8º da Resolução CNE/CES nº 3/2025 como catálogo inicial de competências, agrupados nas três áreas do art. 6º (Atenção, Gestão e Educação em Saúde) |
+| Alinhamento à Matriz Inep 478/2025 | % de itens por área (7), competência (15), rede/cenário (6, com ênfase em atenção primária e secundária conforme o art. 7º) e conteúdo (21), com cobertura dos descritores não avaliados |
+| Alinhamento às DCN 2025 | % de itens por competência (27 do art. 8º) e por área (Atenção, Gestão e Educação em Saúde, art. 6º) |
 
 ## 11. Testes e entrega
 
@@ -253,22 +260,23 @@ cognitivo. Nada disso é criado na Fase 1 além de manter as chaves compatíveis
 Resolvidas com o material recebido em 09/12/2026: formato da leitura óptica (seção 5); datas-limite de
 2026.2 (minuta); metas por componente (Quadro 1 da minuta, já em `grade_2026_2.json`); Manual de Elaboração
 de Provas (checklist e campos do item); anuladas (etapa de pré-análise); marcações inválidas (decisão
-humana durante a leitura); provas manuais (`ResultadoManual`); proporções do blueprint (parâmetro do usuário,
-`MetaBlueprint`); competências (DCN 2025).
+humana durante a leitura); provas manuais (`ResultadoManual`); metas do blueprint e faixas de dificuldade
+(configuração do usuário antes da análise); matriz de referência (Portaria Inep 478/2025) e competências
+(DCN 2025); lista da Reposição de 03/12/2026 (digitada pela coordenação, a conferir contra a folha
+assinada na importação).
 
 Ainda dependem da coordenação:
 
-1. **Portaria INEP nº 478/2025** (Matriz de Referência Comum). O Edital Enamed apenas a cita; o texto com os
-   descritores não veio. Até recebê-lo, a matriz do ENAMED fica como cadastro editável e as competências
-   iniciais são as das DCN.
-2. Digitação da lista manuscrita da Reposição de 03/12/2026 em planilha (RGM, nome, turma, nota).
-3. Aprovação das faixas de dificuldade pelo NDE.
-4. Confirmar a numeração real das provas aplicadas contra `ProvaGerada` em produção.
-5. Nota institucional sobre tratamento de dados dos estudantes. As planilhas e a lista manuscrita contêm
-   nome e RGM, e as planilhas de leitura contêm CPF; vale restringir o compartilhamento da pasta.
+1. Eixos transversais e tarefas clínicas: a Portaria não os lista; a coordenação define o cadastro inicial.
+2. Confirmar a numeração real das provas aplicadas contra `ProvaGerada` em produção.
+3. Restringir o acesso à pasta do Drive e redigir a nota institucional sobre tratamento de dados dos
+   estudantes (as planilhas contêm nome, RGM e CPF; a coordenação informou que o acesso será restrito após a
+   elaboração da aplicação).
+4. Validação das faixas de dificuldade pelo NDE, quando ocorrer. O sistema já opera com a proposta
+   marcada como provisória.
 
-Limites reais: o checklist inicial segue o Manual do UNIPÊ (2024) e o guia NBME. O guia INEP 2023 e a
-Portaria INEP nº 478/2025 ainda não foram analisados em detalhe; o guia INEP 2026 só até o sumário; o PPC
+Limites reais: o checklist inicial segue o Manual do UNIPÊ (2024) e o guia NBME. O guia INEP 2023 ainda não
+foi analisado em detalhe; o guia INEP 2026 só até o sumário; o PPC
 não estava no pacote. A classificação de Bloom do Manual vem de uma figura (Anexo 1) que não pôde ser lida
 como texto; as seis categorias de Bloom revisado serão cadastradas manualmente e conferidas com você. Este
 documento reduz risco, mas não promete ausência de defeitos, e as classificações geradas não constituem
