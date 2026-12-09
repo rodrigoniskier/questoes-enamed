@@ -254,3 +254,17 @@ class ConfiguracaoPsicometria(models.Model):
     @property
     def cortes(self):
         return [float(self.corte_1), float(self.corte_2), float(self.corte_3), float(self.corte_4)]
+
+
+class MetaBlueprint(models.Model):
+    """Metas percentuais do semestre para a composição da prova (opcionais, definidas pela coordenação/NDE).
+
+    Chaves de dificuldade: EF, F, M, D, ED. Chaves de Bloom: LE, CO, AP, AN, AV, CR.
+    Cada conjunto, se informado, soma 100.
+    """
+
+    semestre = models.OneToOneField("questoes.Semestre", on_delete=models.CASCADE, related_name="+")
+    dificuldade = models.JSONField(default=dict, blank=True)
+    bloom = models.JSONField(default=dict, blank=True)
+    atualizado_por = models.CharField(max_length=150, editable=False)
+    atualizado_em = models.DateTimeField(auto_now=True)
