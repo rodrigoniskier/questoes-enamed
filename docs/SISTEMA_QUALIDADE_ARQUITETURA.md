@@ -310,3 +310,10 @@ validação clínica dos itens.
 - Comparam-se, por prova: dificuldade prevista pelo elaborador × classe observada (psicometria), Bloom confirmado pelo NAPED × meta, e a competência classificada. Questões com diferença de dois níveis ou mais entre prevista e observada são sinalizadas.
 - As metas de composição (dificuldade e Bloom, cada conjunto somando 100%) são opcionais e definidas por semestre; não há valores padrão.
 - Pendentes, por dependerem de definição da coordenação: metas por componente, eixos transversais e tarefas clínicas.
+
+## Decisões do PR 9 (resultados, evolução e exportações)
+
+- Os painéis de resultados por componente, competência (DCN), nível de Bloom e turma, e a evolução entre semestres usam só dados agregados (p médio das questões vinculadas ao banco). Exigem a permissão de painéis agregados, portanto o NDE os vê sem acesso a estudantes. Sem configuração psicométrica do semestre, nada é calculado; questões sem vínculo com o banco são contadas e excluídas, não inferidas.
+- Médias por turma vêm apenas das provas de leitura óptica; notas manuais (reposição, segunda chamada etc.) aparecem só como contagem, para não misturar populações.
+- Exportações agregadas (CSV) são auditadas. A exportação identificada de notas exige, ao mesmo tempo, as permissões de exportação identificada e de ver dados identificados, só funciona por POST, não é armazenada em cache, é auditada sem nome/matrícula nos filtros (apenas semestre e nº de linhas) e neutraliza células que começam com `=`, `+`, `-`, `@`, tab ou CR (injeção de fórmulas em planilhas).
+- Limites: a evolução depende de haver configuração psicométrica e prova importada em cada semestre comparado; a ligação de estudantes entre semestres não é feita aqui.

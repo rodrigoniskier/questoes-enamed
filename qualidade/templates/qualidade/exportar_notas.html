@@ -1,0 +1,15 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · EXPORTAÇÃO IDENTIFICADA</p>
+    <h1>Exportar notas com identificação</h1>
+    <p>O arquivo contém nome e matrícula dos estudantes. A exportação fica registrada com o seu usuário. Guarde e compartilhe com cuidado.</p>
+  </header>
+  <form method="post" class="audit-form">{% csrf_token %}
+    <div class="audit-field"><label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></div>
+    <button type="submit">Baixar CSV</button>
+  </form>
+</main>
+{% endblock %}

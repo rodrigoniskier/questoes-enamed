@@ -1,0 +1,42 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · RESULTADOS</p>
+    <h1>Resultados por componente, competência e turma</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+      {% if pode_exportar and semestre %}<a href="{% url 'qualidade:resultados_csv' %}?semestre={{ semestre.nome|urlencode }}">Exportar CSV</a>{% endif %}
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  <section class="audit-section" aria-labelledby="h-t"><h2 id="h-t">Por turma (nota)</h2>
+    {% if turmas %}<div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Turma</th><th scope="col">Estudantes</th><th scope="col">Média</th><th scope="col">Mínima</th><th scope="col">Máxima</th></tr></thead>
+      <tbody>{% for t in turmas %}<tr><th scope="row">{{ t.turma }}</th><td>{{ t.n }}</td><td>{{ t.media }}</td><td>{{ t.minimo }}</td><td>{{ t.maximo }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if manuais %}<p class="helptext">Notas manuais, fora das médias acima:{% for tipo, n in manuais.items %} {{ tipo }}: {{ n }}{% if not forloop.last %};{% endif %}{% endfor %}.</p>{% endif %}
+    {% else %}<p>Nenhuma prova importada neste semestre.</p>{% endif %}
+  </section>
+  {% if dados is None %}<p role="alert">Para ver o desempenho por componente e competência, defina as faixas da psicometria deste semestre.</p>
+  {% else %}
+  {% if dados.sem_vinculo %}<p role="alert">{{ dados.sem_vinculo }} de {{ dados.questoes }} questões não têm vínculo com o banco e ficam fora das tabelas abaixo.</p>{% endif %}
+  <section class="audit-section" aria-labelledby="h-c"><h2 id="h-c">Por componente (dificuldade média p)</h2>
+    <div class="audit-table-wrap"><table><thead><tr><th scope="col">Componente</th><th scope="col">Questões</th><th scope="col">p médio</th></tr></thead>
+    <tbody>{% for l in dados.componentes %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.questoes }}</td><td>{{ l.p_medio|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">Sem dados vinculados.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  <section class="audit-section" aria-labelledby="h-k"><h2 id="h-k">Por competência (classificação confirmada)</h2>
+    <div class="audit-table-wrap"><table><thead><tr><th scope="col">Competência</th><th scope="col">Questões</th><th scope="col">p médio</th></tr></thead>
+    <tbody>{% for l in dados.competencias %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.questoes }}</td><td>{{ l.p_medio|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">Nenhuma questão classificada.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  <section class="audit-section" aria-labelledby="h-b"><h2 id="h-b">Por processo de Bloom (NAPED)</h2>
+    <div class="audit-table-wrap"><table><thead><tr><th scope="col">Processo</th><th scope="col">Questões</th><th scope="col">p médio</th></tr></thead>
+    <tbody>{% for l in dados.blooms %}<tr><th scope="row">{{ l.rotulo }}</th><td>{{ l.questoes }}</td><td>{{ l.p_medio|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">Nenhuma questão classificada.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}{% endif %}
+</main>
+{% endblock %}
