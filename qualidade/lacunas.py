@@ -8,7 +8,14 @@ from django.urls import reverse
 from questoes.models import ProvaGerada
 
 from . import services
-from .models import ConfiguracaoProva, ConfiguracaoPsicometria, ItemMatriz, MetaBlueprint, PrazoEnvio
+from .models import (
+    ConfiguracaoProva,
+    ConfiguracaoPsicometria,
+    ItemMatriz,
+    LimiaresAlerta,
+    MetaBlueprint,
+    PrazoEnvio,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +41,16 @@ def levantar(semestre, *, banco_privado_ok=True):
             ConfiguracaoPsicometria.objects.filter(semestre=semestre).exists(),
             obrigatorio=True,
             url=reverse("qualidade:psicometria_configurar") + q,
+        )
+    )
+    limiares = LimiaresAlerta.objects.filter(semestre=semestre).first()
+    itens.append(
+        _item(
+            "Alertas",
+            "Limiares de alerta dos indicadores",
+            bool(limiares and limiares.definidos),
+            obrigatorio=False,
+            url=reverse("qualidade:alertas_configurar") + q,
         )
     )
     metas = MetaBlueprint.objects.filter(semestre=semestre).first()

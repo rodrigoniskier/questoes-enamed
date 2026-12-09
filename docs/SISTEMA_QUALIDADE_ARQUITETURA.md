@@ -344,7 +344,7 @@ validação clínica dos itens.
 
 ## Decisões do PR 13 (relatórios em xlsx, docx e pdf)
 
-- Um único relatório do semestre, dividido em nove seções independentes (elaboração, check list, classificação, psicometria, blueprint, resultados, evolução, plano docente, lacunas). Dá para exportar tudo (completo) ou só as seções marcadas (parcial), em Excel, Word ou PDF. O CSV de cada painel continua existindo.
+- Um único relatório do semestre, dividido em seções independentes (elaboração, check list, classificação, psicometria, blueprint, resultados, evolução, plano docente, lacunas; depois, gráficos e alertas). Dá para exportar tudo (completo) ou só as seções marcadas (parcial), em Excel, Word ou PDF. O CSV de cada painel continua existindo.
 - O conteúdo é só agregado: não há nome, matrícula nem resposta individual. A exportação exige a permissão de exportar agregado (inclui o NDE) e é auditada com semestre, formato e seções, sem dado pessoal. A exportação identificada de notas continua separada, com dupla permissão.
 - Seção sem dados (por exemplo, psicometria sem faixas, ou banco de resultados indisponível) sai com um aviso, não com números inventados. Falha ao gerar o arquivo não grava nem audita nada e devolve uma mensagem clara.
 - Textos digitados por pessoas (títulos de ações, por exemplo) são neutralizados contra injeção de fórmulas no Excel e escapados no PDF.
@@ -368,3 +368,11 @@ validação clínica dos itens.
 - Acessibilidade e impressão: as séries usam hachuras diferentes e os valores ficam escritos nas barras; cada imagem no Word tem texto alternativo, e a tabela equivalente continua nas seções do relatório.
 - Seção sem dados traz aviso. Se um gráfico falhar ao ser desenhado, o relatório sai assim mesmo, com uma nota apontando para a tabela correspondente.
 - Limites: os gráficos do relatório são estáticos (sem interação); o desenho é mais simples que o de uma biblioteca gráfica (sem animação, sem rótulos que evitam sobreposição em dispersões muito densas: rótulos só nos pontos com alerta, até 25).
+
+## Decisões do PR 16 (limiares de alerta)
+
+- Cada semestre pode ter limiares de alerta (`/app/qualidade/alertas/configurar/`), todos opcionais: critério do check list atendido em pelo menos X%; envios após o prazo no máximo X%; concordância de Bloom elaborador × NAPED de pelo menos X%; KR-20 da prova de pelo menos X; dificuldade média (p) do componente entre um mínimo e um máximo. Não existe valor padrão nem sugestão: indicador sem limiar não gera alerta, e semestre sem nenhum limiar só mostra o aviso de que nada foi comparado.
+- O painel `/app/qualidade/alertas/` (permissão dos painéis agregados, inclusive NDE) lista os limiares definidos e os alertas, em linguagem de "ponto de atenção". Definir limiares exige a permissão de configuração (Coordenação) e é auditado só com o semestre. Os alertas falam de critérios, provas e componentes: nunca de docentes ou estudantes.
+- Os limiares de resultados (KR-20 e p médio) dependem das faixas da psicometria e do banco de resultados; sem eles, ou se a leitura falhar, o painel mostra um aviso e mantém os alertas de elaboração.
+- A seção "Alertas por limiar" entra no relatório (Excel, Word e PDF) e o item aparece, como opcional, em "O que falta definir". Migração aditiva `0012_limiares_alerta` (nada a fazer além do `migrate` do deploy).
+- Limites: só comparação simples contra limiar; não há severidade, histórico de alertas nem notificação por e-mail. Os valores a adotar são decisão do conselho pedagógico.

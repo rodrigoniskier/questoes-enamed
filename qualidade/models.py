@@ -317,6 +317,66 @@ class AcaoDesenvolvimento(models.Model):
         ordering = ["situacao", "prazo", "pk"]
 
 
+class LimiaresAlerta(models.Model):
+    """Limiares de alerta de um semestre, definidos pela coordenação/NDE. Todos são opcionais.
+
+    Não há valores padrão: um indicador só gera alerta se o seu limiar foi informado.
+    Percentuais ficam entre 0 e 100; o KR-20 e a dificuldade média (p), entre 0 e 1.
+    """
+
+    semestre = models.OneToOneField("questoes.Semestre", on_delete=models.CASCADE, related_name="+")
+    checklist_minimo_pct = models.DecimalField(
+        "Critério do check list atendido em pelo menos (%)",
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    atraso_maximo_pct = models.DecimalField(
+        "Envios após o prazo no máximo (%)", max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    concordancia_bloom_minima_pct = models.DecimalField(
+        "Concordância do Bloom elaborador × NAPED de pelo menos (%)",
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    kr20_minimo = models.DecimalField(
+        "KR-20 da prova de pelo menos", max_digits=4, decimal_places=3, null=True, blank=True
+    )
+    p_medio_minimo = models.DecimalField(
+        "Dificuldade média (p) do componente de pelo menos",
+        max_digits=4,
+        decimal_places=3,
+        null=True,
+        blank=True,
+    )
+    p_medio_maximo = models.DecimalField(
+        "Dificuldade média (p) do componente de no máximo",
+        max_digits=4,
+        decimal_places=3,
+        null=True,
+        blank=True,
+    )
+    atualizado_por = models.CharField(max_length=150, editable=False)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    CAMPOS = (
+        "checklist_minimo_pct",
+        "atraso_maximo_pct",
+        "concordancia_bloom_minima_pct",
+        "kr20_minimo",
+        "p_medio_minimo",
+        "p_medio_maximo",
+    )
+    PERCENTUAIS = CAMPOS[:3]
+
+    @property
+    def definidos(self):
+        return [c for c in self.CAMPOS if getattr(self, c) is not None]
+
+
 class ConfiguracaoProva(models.Model):
     """Parâmetros da prova de um semestre, definidos pela coordenação (opcional).
 

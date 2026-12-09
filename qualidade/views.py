@@ -18,6 +18,7 @@ from django.views.decorators.cache import never_cache
 from questoes.models import Questao, Semestre
 
 from . import (
+    alertas,
     blueprint,
     classificacao,
     desempenho,
@@ -41,6 +42,7 @@ from .models import (
     ConfiguracaoProva,
     ConfiguracaoPsicometria,
     ItemMatriz,
+    LimiaresAlerta,
     MetaBlueprint,
     ObservacaoNaped,
 )
@@ -1001,6 +1003,87 @@ def configuracao_prova(request):
         request,
         "qualidade/configuracao_prova.html",
         {"semestre": semestre, "semestres": Semestre.objects.all(), "valores": valores, "erro": erro},
+    )
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def alertas_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    resultado = None
+    if semestre:
+        resultado = alertas.levantar(semestre, banco_privado_ok=_banco_privado_disponivel())
+    return render(
+        request,
+        "qualidade/alertas.html",
+        {
+            "semestre": semestre,
+            "semestres": Semestre.objects.all(),
+            "semestre_invalido": bool(nome) and semestre is None,
+            "pode_configurar": request.user.has_perm("qualidade.gerenciar_configuracao"),
+            "resultado": resultado,
+        },
+    )
+
+
+def _ler_limiar(texto, nome, maximo):
+    """Lê um limiar opcional (vazio = sem limiar); aceita vírgula decimal e até três casas."""
+    if not texto:
+        return None
+    try:
+        valor = Decimal(texto)
+    except InvalidOperation:
+        raise ValueError(f"{nome}: use apenas números.") from None
+    if (
+        not valor.is_finite()
+        or not Decimal(0) <= valor <= maximo
+        or valor != valor.quantize(Decimal("0.001"))
+    ):
+        raise ValueError(f"{nome}: informe um valor entre 0 e {maximo}, com no máximo três casas decimais.")
+    return valor
+
+
+@_protegida("qualidade.gerenciar_configuracao")
+def alertas_configurar(request):
+    semestre, _ = _semestre_escolhido(request)
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    atual = LimiaresAlerta.objects.filter(semestre=semestre).first()
+    campos = LimiaresAlerta.CAMPOS
+    valores = {c: (str(getattr(atual, c)) if atual and getattr(atual, c) is not None else "") for c in campos}
+    erro = ""
+    if request.method == "POST":
+        valores = {c: request.POST.get(c, "").strip().replace(",", ".") for c in campos}
+        lidos = {}
+        try:
+            for c in campos:
+                maximo = Decimal(100) if c in LimiaresAlerta.PERCENTUAIS else Decimal(1)
+                lidos[c] = _ler_limiar(valores[c], LimiaresAlerta._meta.get_field(c).verbose_name, maximo)
+            minimo, maximo_p = lidos["p_medio_minimo"], lidos["p_medio_maximo"]
+            if minimo is not None and maximo_p is not None and minimo >= maximo_p:
+                raise ValueError("A dificuldade média mínima deve ser menor que a máxima.")
+        except ValueError as exc:
+            erro = str(exc)
+        if not erro:
+            LimiaresAlerta.objects.update_or_create(
+                semestre=semestre, defaults={**lidos, "atualizado_por": request.user.get_username()}
+            )
+            registrar_acesso(
+                request.user, AcessoAuditoria.Acao.CONFIGURAR, "limiares_alerta", {"semestre": semestre.nome}
+            )
+            messages.success(request, "Limiares salvos.")
+            return redirect(f"{reverse('qualidade:alertas')}?semestre={semestre.nome}")
+    return render(
+        request,
+        "qualidade/alertas_configurar.html",
+        {
+            "semestre": semestre,
+            "semestres": Semestre.objects.all(),
+            "erro": erro,
+            "campos": [
+                {"nome": c, "rotulo": LimiaresAlerta._meta.get_field(c).verbose_name, "valor": valores[c]}
+                for c in campos
+            ],
+        },
     )
 
 

@@ -1,0 +1,32 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · ALERTAS</p>
+    <h1>Alertas por limiar</h1>
+    <p>Comparam indicadores agregados com limites definidos pela coordenação. Indicador sem limiar não gera alerta. Alertas são pontos de atenção, não conclusões.</p>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% else %}
+  {% for aviso in resultado.avisos %}<p role="status">{{ aviso }}</p>{% endfor %}
+  {% if pode_configurar %}<p><a href="{% url 'qualidade:alertas_configurar' %}?semestre={{ semestre.nome }}">Definir limiares</a></p>{% endif %}
+  {% if resultado.configurado %}
+  <h2>Limiares definidos</h2>
+  <ul>{% for nome, valor in resultado.limiares %}<li>{{ nome }}: {{ valor }}</li>{% endfor %}</ul>
+  <h2>Alertas</h2>
+  {% if resultado.alertas %}
+  <div class="audit-table-wrap"><table>
+    <thead><tr><th scope="col">Área</th><th scope="col">Alerta</th></tr></thead>
+    <tbody>{% for a in resultado.alertas %}<tr><th scope="row">{{ a.area }}</th><td>{{ a.mensagem }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>Nenhum indicador ultrapassou os limiares definidos.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

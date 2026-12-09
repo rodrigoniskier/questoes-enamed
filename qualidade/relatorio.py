@@ -10,7 +10,7 @@ from datetime import date
 from django.db import DatabaseError
 from django.utils import timezone
 
-from . import blueprint, desempenho, graficos, lacunas, psicometria, relatorio_imagens, services
+from . import alertas, blueprint, desempenho, graficos, lacunas, psicometria, relatorio_imagens, services
 from .models import AcaoDesenvolvimento, ConfiguracaoPsicometria
 
 logger = logging.getLogger(__name__)
@@ -424,6 +424,24 @@ def _lacunas(semestre, banco_privado_ok=True, **_):
     return _secao("lacunas", "O que falta definir", notas, [tabela])
 
 
+def _alertas(semestre, banco_privado_ok=True, **_):
+    dados = alertas.levantar(semestre, banco_privado_ok=banco_privado_ok)
+    notas = list(dados["avisos"])
+    tabelas = []
+    if dados["configurado"]:
+        notas.append(f"{len(dados['alertas'])} alertas em {len(dados['limiares'])} limiares definidos.")
+        tabelas.append(
+            _tabela(
+                "Limiares definidos", ["Indicador", "Limiar"], [[n, _d(v, 3)] for n, v in dados["limiares"]]
+            )
+        )
+        if dados["alertas"]:
+            tabelas.append(
+                _tabela("Alertas", ["Área", "Alerta"], [[a["area"], a["mensagem"]] for a in dados["alertas"]])
+            )
+    return _secao("alertas", "Alertas por limiar", notas, tabelas)
+
+
 SECOES = {
     "elaboracao": ("Elaboração e revisão de questões", _elaboracao),
     "checklist": ("Check list técnico-pedagógico", _checklist),
@@ -433,6 +451,7 @@ SECOES = {
     "resultados": ("Resultados por componente, competência e turma", _resultados),
     "evolucao": ("Evolução entre semestres", _evolucao),
     "graficos": ("Gráficos", _graficos),
+    "alertas": ("Alertas por limiar", _alertas),
     "plano": ("Plano de desenvolvimento docente", _plano),
     "lacunas": ("O que falta definir", _lacunas),
 }
