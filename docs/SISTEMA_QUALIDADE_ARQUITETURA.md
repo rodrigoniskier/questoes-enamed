@@ -390,3 +390,10 @@ validação clínica dos itens.
 - É idempotente: rodar de novo não muda nada. Fica um registro de auditoria só com contagens (semestre, provas, notas alteradas); a saída do comando também não traz dado de estudante.
 - Procedimento recomendado: backup do SQLite, simulação, conferência das médias e só então `--executar`. O comando não faz o backup sozinho.
 - Limite: o comando não substitui a regra de importação; novas importações já usam a regra nova desde o PR 17.
+
+## Decisões do PR 19 (página inicial em cartões)
+
+- A página inicial da qualidade deixou de ser uma lista de links e passou a mostrar atalhos em cartões, agrupados em cinco etapas numeradas, na ordem de uso a cada semestre: 1) preparar o semestre (o que falta definir e configuração, esta só para quem pode configurar), 2) elaborar e revisar, 3) importar os resultados, 4) analisar, 5) agir e registrar; os dados identificados ficam à parte, só com a dupla permissão. Uma caixa em destaque no topo explica essa ordem. Cada cartão tem ícone, título e uma linha de descrição; as permissões de cada atalho continuam as mesmas das telas de destino, e a tela de destino segue exigindo a permissão por conta própria.
+- Os atalhos de configuração (faixas da psicometria, metas da prova, limiares de alerta, parâmetros da prova, catálogos) passaram a aparecer na página inicial, que antes só listava dois deles.
+- Visual: mesmo tema metálico azul e amarelo do sistema, em CSS próprio (`pre_auditoria.css`), com ícones SVG embutidos (sem biblioteca nem arquivo novo). Foco visível por teclado, movimento reduzido respeitado, uma coluna em telas estreitas. O cartão de dados identificados tem destaque vermelho.
+- Removido o texto "Em construção", que já não descrevia o estado do sistema.
