@@ -16,7 +16,7 @@ from django.views.decorators.cache import never_cache
 
 from questoes.models import Questao, Semestre
 
-from . import classificacao, importador, leitura, psicometria, services
+from . import blueprint, classificacao, importador, leitura, psicometria, services
 from .auditoria import registrar_acesso
 from .importador import ImportacaoRecusada
 from .models import (
@@ -25,6 +25,7 @@ from .models import (
     ClassificacaoQuestao,
     ConfiguracaoPsicometria,
     ItemMatriz,
+    MetaBlueprint,
     ObservacaoNaped,
 )
 from .resultados.models import ImportacaoRegistro
@@ -536,4 +537,96 @@ def psicometria_configurar(request):
         request,
         "qualidade/psicometria_configurar.html",
         {"semestre": semestre, "valores": valores, "erro": erro},
+    )
+
+
+@_protegida("qualidade.ver_paineis_agregados")
+def blueprint_painel(request):
+    semestre, nome = _semestre_escolhido(request)
+    contexto = {
+        "semestre": semestre,
+        "semestres": Semestre.objects.all(),
+        "semestre_invalido": bool(nome) and semestre is None,
+        "pode_configurar": request.user.has_perm("qualidade.gerenciar_configuracao"),
+        "grupos": {},
+        "codigo": "",
+        "dados": None,
+        "erro": "",
+    }
+    if semestre:
+        contexto["grupos"] = {
+            c: [p.turma for p in ps] for c, ps in services.grupos_de_prova(semestre.nome).items()
+        }
+        contexto["codigo"] = request.GET.get("prova", "") or next(iter(contexto["grupos"]), "")
+        if contexto["codigo"]:
+            try:
+                contexto["dados"] = blueprint.montar(semestre, contexto["codigo"])
+            except ValueError as exc:
+                contexto["erro"] = str(exc)
+            if contexto["dados"] is None and not contexto["erro"]:
+                contexto["erro"] = "Prova não encontrada neste semestre."
+    return render(request, "qualidade/blueprint.html", contexto)
+
+
+DIF_CHAVES = ("EF", "F", "M", "D", "ED")
+BLOOM_CHAVES = tuple(c for c, _ in ClassificacaoQuestao.Processo.choices)
+
+
+def _ler_metas(post, prefixo, chaves):
+    """Lê percentuais opcionais; se algum for informado, todos devem somar 100."""
+    brutos = {c: post.get(f"{prefixo}_{c}", "").strip().replace(",", ".") for c in chaves}
+    if not any(brutos.values()):
+        return {}
+    metas = {}
+    for chave, texto in brutos.items():
+        try:
+            valor = Decimal(texto or "0")
+        except InvalidOperation:
+            raise ValueError("Use apenas números nas metas.") from None
+        if not Decimal(0) <= valor <= Decimal(100):
+            raise ValueError("Cada meta deve estar entre 0 e 100.")
+        metas[chave] = float(valor)
+    if abs(sum(metas.values()) - 100) > 0.01:
+        raise ValueError("As metas de cada grupo devem somar 100%.")
+    return metas
+
+
+@_protegida("qualidade.gerenciar_configuracao")
+def blueprint_metas(request):
+    semestre, _ = _semestre_escolhido(request)
+    if semestre is None:
+        raise Http404("Semestre não encontrado.")
+    atual = MetaBlueprint.objects.filter(semestre=semestre).first()
+    erro = ""
+    dif = dict(atual.dificuldade) if atual else {}
+    bloom = dict(atual.bloom) if atual else {}
+    if request.method == "POST":
+        try:
+            dif = _ler_metas(request.POST, "dif", DIF_CHAVES)
+            bloom = _ler_metas(request.POST, "bloom", BLOOM_CHAVES)
+        except ValueError as exc:
+            erro = str(exc)
+            dif = {c: request.POST.get(f"dif_{c}", "") for c in DIF_CHAVES}
+            bloom = {c: request.POST.get(f"bloom_{c}", "") for c in BLOOM_CHAVES}
+        else:
+            MetaBlueprint.objects.update_or_create(
+                semestre=semestre,
+                defaults={"dificuldade": dif, "bloom": bloom, "atualizado_por": request.user.get_username()},
+            )
+            registrar_acesso(
+                request.user, AcessoAuditoria.Acao.CONFIGURAR, "metas-blueprint", {"semestre": semestre.nome}
+            )
+            messages.success(request, "Metas salvas.")
+            return redirect(f"{reverse('qualidade:blueprint')}?semestre={semestre.nome}")
+    rotulos_dif = dict(Questao.DIFICULDADE_PREVISTA_CHOICES)
+    rotulos_bloom = dict(ClassificacaoQuestao.Processo.choices)
+    return render(
+        request,
+        "qualidade/blueprint_metas.html",
+        {
+            "semestre": semestre,
+            "erro": erro,
+            "campos_dif": [(c, rotulos_dif[c], dif.get(c, "")) for c in DIF_CHAVES],
+            "campos_bloom": [(c, rotulos_bloom[c], bloom.get(c, "")) for c in BLOOM_CHAVES],
+        },
     )

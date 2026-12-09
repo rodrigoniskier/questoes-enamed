@@ -15,5 +15,7 @@ urlpatterns = [
     path("psicometria/", views.psicometria_painel, name="psicometria"),
     path("psicometria.csv", views.psicometria_csv, name="psicometria_csv"),
     path("psicometria/configurar/", views.psicometria_configurar, name="psicometria_configurar"),
+    path("blueprint/", views.blueprint_painel, name="blueprint"),
+    path("blueprint/metas/", views.blueprint_metas, name="blueprint_metas"),
     path("elaboracao.csv", views.elaboracao_csv, name="elaboracao_csv"),
 ]

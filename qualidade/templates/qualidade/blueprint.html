@@ -1,0 +1,52 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · BLUEPRINT</p>
+    <h1>Previsto × observado</h1>
+    <form method="get" class="audit-filters">
+      <label for="semestre">Semestre</label>
+      <select id="semestre" name="semestre">{% for s in semestres %}<option value="{{ s.nome }}" {% if semestre and s.pk == semestre.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>
+      <label for="prova">Prova</label>
+      <select id="prova" name="prova">{% for c, turmas in grupos.items %}<option value="{{ c }}" {% if c == codigo %}selected{% endif %}>{{ c }} ({{ turmas|join:", " }})</option>{% endfor %}</select>
+      <button type="submit">Atualizar</button>
+      {% if pode_configurar and semestre %}<a href="{% url 'qualidade:blueprint_metas' %}?semestre={{ semestre.nome|urlencode }}">Metas</a>{% endif %}
+    </form>
+  </header>
+  {% if semestre_invalido %}<p role="alert">Semestre não encontrado.</p>
+  {% elif not semestre %}<p>Nenhum semestre cadastrado.</p>
+  {% elif not grupos %}<p>Nenhuma prova importada neste semestre.</p>
+  {% elif erro %}<p role="alert">{{ erro }}</p>
+  {% elif dados %}
+  {% if dados.aviso_vinculo %}<p role="alert">{{ dados.aviso_vinculo }}</p>{% endif %}
+  {% if dados.sem_psicometria %}<p role="alert">As faixas da psicometria ainda não foram definidas; a dificuldade observada não é exibida.</p>{% endif %}
+  <section class="audit-section" aria-labelledby="h-dif"><h2 id="h-dif">Dificuldade: meta, prevista pelo elaborador e observada (%)</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Nível</th><th scope="col">Meta</th><th scope="col">Prevista</th><th scope="col">Observada</th></tr></thead>
+      <tbody>{% for l in dados.dificuldade %}<tr><th scope="row">{{ l.rotulo }}</th><td>{% if l.meta is None %}—{% else %}{{ l.meta|floatformat:0 }}{% endif %}</td><td>{{ l.previsto|floatformat:0 }}</td><td>{{ l.observado|floatformat:0 }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="helptext">“Prevista” só conta questões em que o elaborador informou a dificuldade. A classe observada usa as faixas definidas na psicometria.</p>
+  </section>
+  <section class="audit-section" aria-labelledby="h-bl"><h2 id="h-bl">Bloom: meta e classificação confirmada pelo NAPED (%)</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Processo</th><th scope="col">Meta</th><th scope="col">NAPED</th></tr></thead>
+      <tbody>{% for l in dados.bloom %}<tr><th scope="row">{{ l.rotulo }}</th><td>{% if l.meta is None %}—{% else %}{{ l.meta|floatformat:0 }}{% endif %}</td><td>{{ l.naped|floatformat:0 }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="helptext">{{ dados.n_classificadas }} questões com classificação confirmada.</p>
+  </section>
+  <section class="audit-section" aria-labelledby="h-q"><h2 id="h-q">Questões ({{ dados.n_divergentes }} com dificuldade prevista muito diferente da observada)</h2>
+    <div class="audit-table-wrap"><table>
+      <thead><tr><th scope="col">Q</th><th scope="col">Questão</th><th scope="col">Componente</th><th scope="col">Prevista</th><th scope="col">Observada (p)</th><th scope="col">Bloom elab.</th><th scope="col">Bloom NAPED</th><th scope="col">Comp.</th></tr></thead>
+      <tbody>{% for l in dados.linhas %}<tr{% if l.divergente %} class="audit-divergente"{% endif %}>
+        <th scope="row">{{ l.numero }}</th>
+        <td>{% if l.questao %}#{{ l.questao_id }}{% else %}—{% endif %}</td>
+        <td>{% if l.questao %}{{ l.questao.componente.nome }}{% endif %}</td>
+        <td>{{ l.prevista_rotulo|default:"—" }}</td>
+        <td>{% if l.anulada %}Anulada{% elif l.classe %}{{ l.classe }} ({{ l.p|floatformat:2 }}){% else %}—{% endif %}{% if l.divergente %} ⚠{% endif %}</td>
+        <td>{{ l.bloom_elaborador|default:"—" }}</td><td>{{ l.bloom_naped|default:"—" }}</td><td>{{ l.competencia|default:"—" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

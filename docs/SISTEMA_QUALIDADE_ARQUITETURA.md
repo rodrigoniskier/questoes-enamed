@@ -303,3 +303,10 @@ validação clínica dos itens.
 - Convenções: branco conta como não acerto; anuladas ficam fora; dificuldade p = acertos ÷ todos os estudantes (difere do cálculo da nota, que ignora brancos); discriminação = correlação ponto-bisserial do item com o total nos demais itens; D = diferença de p entre os 27% melhores e os 27% piores; KR-20 e erro-padrão de medida para a prova.
 - Faixas de dificuldade, discriminação mínima e tamanho mínimo de amostra não têm valor padrão: são definidos por semestre pela coordenação/NDE (`gerenciar_configuracao`) e a análise só roda depois disso.
 - Ainda não liga a questão analisada ao banco de questões (`Questao`) nem compara com a dificuldade prevista: isso depende da posição das questões em cada prova gerada e fica para o PR do blueprint.
+
+## Decisões do PR 8 (blueprint: previsto × observado)
+
+- O vínculo entre a prova importada e o banco usa o código impresso no cartão: `ProvaGerada.codigo` = `ProvaAplicada.codigo_prova`, e a posição N da prova é `questao_ids[N-1]`. Se não houver prova gerada com o código, se houver seleções conflitantes ou se o número de questões divergir, a tela avisa e não mostra o vínculo (nada é inferido). Isso só funciona para provas geradas pelo sistema; as geradas fora dele não têm vínculo.
+- Comparam-se, por prova: dificuldade prevista pelo elaborador × classe observada (psicometria), Bloom confirmado pelo NAPED × meta, e a competência classificada. Questões com diferença de dois níveis ou mais entre prevista e observada são sinalizadas.
+- As metas de composição (dificuldade e Bloom, cada conjunto somando 100%) são opcionais e definidas por semestre; não há valores padrão.
+- Pendentes, por dependerem de definição da coordenação: metas por componente, eixos transversais e tarefas clínicas.

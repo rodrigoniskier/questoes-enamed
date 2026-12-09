@@ -1,0 +1,19 @@
+{% extends "qualidade/base.html" %}
+{% block content %}
+<main>
+  <header class="audit-heading">
+    <p class="eyebrow">QUALIDADE · BLUEPRINT</p>
+    <h1>Metas de composição da prova · {{ semestre.nome }}</h1>
+    <p>Opcional. Informe os percentuais desejados; cada grupo preenchido deve somar 100%. Deixe um grupo todo em branco para não definir meta.</p>
+  </header>
+  {% if erro %}<p role="alert">{{ erro }}</p>{% endif %}
+  <form method="post" class="audit-form">{% csrf_token %}
+    <fieldset class="audit-field"><legend>Dificuldade prevista (%)</legend>
+      {% for c, rotulo, valor in campos_dif %}<label>{{ rotulo }} <input name="dif_{{ c }}" inputmode="decimal" value="{{ valor }}"></label>{% endfor %}</fieldset>
+    <fieldset class="audit-field"><legend>Taxonomia de Bloom (%)</legend>
+      {% for c, rotulo, valor in campos_bloom %}<label>{{ rotulo }} <input name="bloom_{{ c }}" inputmode="decimal" value="{{ valor }}"></label>{% endfor %}</fieldset>
+    <button type="submit">Salvar metas</button>
+    <a href="{% url 'qualidade:blueprint' %}?semestre={{ semestre.nome|urlencode }}">Cancelar</a>
+  </form>
+</main>
+{% endblock %}
