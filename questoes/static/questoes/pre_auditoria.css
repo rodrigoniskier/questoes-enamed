@@ -138,3 +138,13 @@
 .audit-atalho-sensivel .audit-atalho-icone { background: linear-gradient(180deg, #c9505a 0%, #b23d46 55%, #8f2f37 100%); border-bottom-color: #8f2f37; }
 @media (prefers-reduced-motion: reduce) { .audit-atalho { transition: none; } .audit-atalho:hover { transform: none; } }
 @media (max-width: 520px) { .audit-atalhos { grid-template-columns: 1fr; } }
+
+/* Página inicial: caixa de orientação e numeração das etapas. */
+.audit-roteiro { margin: 4px 0 8px; padding: 16px 20px; background: var(--yellow-soft); border: 1px solid var(--yellow-hover); border-left: 6px solid var(--yellow); border-radius: 6px; box-shadow: 0 2px 8px #0828411a; }
+.audit-roteiro h2 { margin: 0 0 8px; color: var(--accent-deep); font-size: 18px; font-weight: 800; }
+.audit-roteiro ol { margin: 0 0 8px; padding-left: 24px; list-style: decimal; color: var(--ink); }
+.audit-roteiro li::marker { color: var(--accent-dark); font-weight: 800; }
+.audit-roteiro li { margin: 4px 0; }
+.audit-roteiro p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; }
+.audit-etapa { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 10px; color: var(--accent-deep); font-size: 15px; font-weight: 800; vertical-align: 1px; background: var(--yellow); border-radius: 50%; box-shadow: 0 1px 2px #08284133; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

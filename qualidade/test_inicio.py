@@ -35,5 +35,18 @@ class InicioAtalhosTests(TestCase):
             self.assertContains(pagina, reverse(f"qualidade:{url}"))
         self.assertContains(pagina, "audit-atalho")
 
+    def test_etapas_em_ordem_e_caixa_de_orientacao(self):
+        pagina = self.pagina("Coordenação").content.decode()
+        self.assertIn("Ordem sugerida de uso", pagina)
+        titulos = ["Prepare o semestre", "Elabore e revise as questões", "Importe os resultados"]
+        titulos += ["Analise os resultados", "Aja e registre"]
+        posicoes = [pagina.index(f"</span>{t}</h2>") for t in titulos]
+        self.assertEqual(posicoes, sorted(posicoes))
+        self.assertLess(pagina.index("Aja e registre</h2>"), pagina.index("Dados identificados</h2>"))
+        # dentro da etapa 1, "O que falta definir" vem antes dos parâmetros
+        self.assertLess(
+            pagina.index(reverse("qualidade:lacunas")), pagina.index(reverse("qualidade:configuracao_prova"))
+        )
+
     def test_anonimo_vai_para_login(self):
         self.assertEqual(self.client.get(reverse("qualidade:inicio")).status_code, 302)

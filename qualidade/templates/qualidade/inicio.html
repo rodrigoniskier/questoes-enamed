@@ -21,7 +21,7 @@
   <header class="audit-heading">
     <p class="eyebrow">QUESTÕES MEDICINA · QUALIDADE DA AVALIAÇÃO</p>
     <h1>Sistema integrado de gestão da qualidade da avaliação</h1>
-    <p>Prova Integrada. Escolha abaixo o módulo que deseja abrir.</p>
+    <p>Prova Integrada. Siga as etapas abaixo, na ordem, a cada semestre.</p>
   </header>
   <section aria-label="Questões do semestre ativo" class="audit-metrics">
     {% if semestre %}
@@ -32,46 +32,61 @@
       <p>Nenhum semestre ativo cadastrado.</p>
     {% endif %}
   </section>
-  <p class="audit-estado" role="status">Banco de resultados dos estudantes: <strong>{% if banco_privado_ok %}disponível{% else %}indisponível; verifique o log e a configuração{% endif %}</strong>.</p>
-  <section class="audit-grupo" aria-labelledby="grupo-0">
-    <h2 id="grupo-0">Elaboração e revisão</h2><p class="audit-grupo-sub">Do banco de questões à prova aplicada</p>
+  <aside class="audit-roteiro" aria-labelledby="roteiro-titulo">
+    <h2 id="roteiro-titulo">Ordem sugerida de uso</h2>
+    <ol>
+      <li><strong>Prepare o semestre.</strong> Veja <em>O que falta definir</em> e preencha os parâmetros: prova, faixas da psicometria, metas, catálogos e limiares. Prazos de envio e critérios do check list ficam em Administração.</li>
+      <li><strong>Elabore e revise.</strong> Acompanhe a revisão das questões e conclua o check list e a classificação.</li>
+      <li><strong>Importe os resultados.</strong> Leitura óptica e notas manuais, conferindo a prévia antes de confirmar.</li>
+      <li><strong>Analise.</strong> Psicometria, previsto × observado, resultados, gráficos, evolução e alertas.</li>
+      <li><strong>Aja e registre.</strong> Plano de desenvolvimento docente e relatório do semestre.</li>
+    </ol>
+    <p>Os módulos que você não vê dependem do seu perfil de acesso. Banco de resultados dos estudantes: <strong>{% if banco_privado_ok %}disponível{% else %}indisponível; verifique o log e a configuração{% endif %}</strong>.</p>
+  </aside>
+  <section class="audit-grupo" aria-labelledby="grupo-1">
+    <h2 id="grupo-1"><span class="audit-etapa" aria-hidden="true">1</span><span class="visually-hidden">Etapa 1: </span>Prepare o semestre</h2><p class="audit-grupo-sub">Confira o que falta e defina os parâmetros antes de importar resultados</p>
     <div class="audit-atalhos">
-      <a class="audit-atalho" href="{% url 'qualidade:elaboracao' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-lista"/></svg></span><span class="audit-atalho-texto"><strong>Elaboração e revisão</strong><small>Situação das questões e da revisão por componente.</small></span></a>
-      {% if perms.qualidade.gerenciar_classificacao %}<a class="audit-atalho" href="{% url 'qualidade:checklist_lista' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-check"/></svg></span><span class="audit-atalho-texto"><strong>Check list NAPED</strong><small>Avaliação técnico-pedagógica de cada questão.</small></span></a>{% endif %}
-      {% if perms.qualidade.administrar_importacoes %}<a class="audit-atalho" href="{% url 'qualidade:importar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-upload"/></svg></span><span class="audit-atalho-texto"><strong>Importar leitura óptica</strong><small>Planilhas de correção e notas manuais, com prévia.</small></span></a>{% endif %}
+      <a class="audit-atalho" href="{% url 'qualidade:lacunas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-pendente"/></svg></span><span class="audit-atalho-texto"><strong>O que falta definir</strong><small>Lista de configurações pendentes no semestre.</small></span></a>
+      {% if perms.qualidade.gerenciar_configuracao %}<a class="audit-atalho" href="{% url 'qualidade:configuracao_prova' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-ajustes"/></svg></span><span class="audit-atalho-texto"><strong>Parâmetros da prova</strong><small>Nota máxima e número de alternativas.</small></span></a>{% endif %}
+      {% if perms.qualidade.gerenciar_configuracao %}<a class="audit-atalho" href="{% url 'qualidade:psicometria_configurar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-ajustes"/></svg></span><span class="audit-atalho-texto"><strong>Faixas da psicometria</strong><small>Cortes de dificuldade, discriminação e mínimo de estudantes.</small></span></a>{% endif %}
+      {% if perms.qualidade.gerenciar_configuracao %}<a class="audit-atalho" href="{% url 'qualidade:blueprint_metas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-alvo"/></svg></span><span class="audit-atalho-texto"><strong>Metas da prova</strong><small>Metas de dificuldade e de Bloom.</small></span></a>{% endif %}
+      {% if perms.qualidade.gerenciar_configuracao %}<a class="audit-atalho" href="{% url 'qualidade:catalogo' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-livro"/></svg></span><span class="audit-atalho-texto"><strong>Catálogos da matriz</strong><small>DCN, eixos e tarefas clínicas.</small></span></a>{% endif %}
+      {% if perms.qualidade.gerenciar_configuracao %}<a class="audit-atalho" href="{% url 'qualidade:alertas_configurar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-sino"/></svg></span><span class="audit-atalho-texto"><strong>Limiares de alerta</strong><small>Limites que disparam alertas nos painéis.</small></span></a>{% endif %}
     </div>
   </section>
-  <section class="audit-grupo" aria-labelledby="grupo-1">
-    <h2 id="grupo-1">Análise dos resultados</h2><p class="audit-grupo-sub">Indicadores agregados do semestre</p>
+  <section class="audit-grupo" aria-labelledby="grupo-2">
+    <h2 id="grupo-2"><span class="audit-etapa" aria-hidden="true">2</span><span class="visually-hidden">Etapa 2: </span>Elabore e revise as questões</h2><p class="audit-grupo-sub">Do banco de questões à prova pronta</p>
+    <div class="audit-atalhos">
+      <a class="audit-atalho" href="{% url 'qualidade:elaboracao' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-lista"/></svg></span><span class="audit-atalho-texto"><strong>Elaboração e revisão</strong><small>Situação das questões e da revisão por componente.</small></span></a>
+      {% if perms.qualidade.gerenciar_classificacao %}<a class="audit-atalho" href="{% url 'qualidade:checklist_lista' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-check"/></svg></span><span class="audit-atalho-texto"><strong>Check list NAPED</strong><small>Avaliação técnico-pedagógica e classificação de cada questão.</small></span></a>{% endif %}
+    </div>
+  </section>
+  <section class="audit-grupo" aria-labelledby="grupo-3">
+    <h2 id="grupo-3"><span class="audit-etapa" aria-hidden="true">3</span><span class="visually-hidden">Etapa 3: </span>Importe os resultados</h2><p class="audit-grupo-sub">Depois de aplicada a prova</p>
+    <div class="audit-atalhos">
+      {% if perms.qualidade.administrar_importacoes %}<a class="audit-atalho" href="{% url 'qualidade:importar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-upload"/></svg></span><span class="audit-atalho-texto"><strong>Importar leitura óptica</strong><small>Planilhas de correção e notas manuais, com prévia antes de gravar.</small></span></a>{% endif %}
+    </div>
+  </section>
+  <section class="audit-grupo" aria-labelledby="grupo-4">
+    <h2 id="grupo-4"><span class="audit-etapa" aria-hidden="true">4</span><span class="visually-hidden">Etapa 4: </span>Analise os resultados</h2><p class="audit-grupo-sub">Indicadores agregados do semestre</p>
     <div class="audit-atalhos">
       <a class="audit-atalho" href="{% url 'qualidade:psicometria' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-barras"/></svg></span><span class="audit-atalho-texto"><strong>Psicometria por questão</strong><small>Dificuldade, discriminação e distratores.</small></span></a>
       <a class="audit-atalho" href="{% url 'qualidade:blueprint' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-alvo"/></svg></span><span class="audit-atalho-texto"><strong>Previsto × observado</strong><small>Composição da prova frente às metas (blueprint).</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:graficos' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-grafico"/></svg></span><span class="audit-atalho-texto"><strong>Painel gráfico</strong><small>Gráficos interativos com filtros por semestre e prova.</small></span></a>
       <a class="audit-atalho" href="{% url 'qualidade:resultados' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-pessoas"/></svg></span><span class="audit-atalho-texto"><strong>Resultados</strong><small>Por componente, competência e turma.</small></span></a>
+      <a class="audit-atalho" href="{% url 'qualidade:graficos' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-grafico"/></svg></span><span class="audit-atalho-texto"><strong>Painel gráfico</strong><small>Gráficos interativos com filtros por semestre e prova.</small></span></a>
       <a class="audit-atalho" href="{% url 'qualidade:evolucao' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-tendencia"/></svg></span><span class="audit-atalho-texto"><strong>Evolução entre semestres</strong><small>Dificuldade média por componente ao longo do tempo.</small></span></a>
       <a class="audit-atalho" href="{% url 'qualidade:alertas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-sino"/></svg></span><span class="audit-atalho-texto"><strong>Alertas por limiar</strong><small>Indicadores que ultrapassaram os limites definidos.</small></span></a>
     </div>
   </section>
-  <section class="audit-grupo" aria-labelledby="grupo-2">
-    <h2 id="grupo-2">Gestão e relatórios</h2><p class="audit-grupo-sub">Acompanhamento, plano e documentos</p>
+  <section class="audit-grupo" aria-labelledby="grupo-5">
+    <h2 id="grupo-5"><span class="audit-etapa" aria-hidden="true">5</span><span class="visually-hidden">Etapa 5: </span>Aja e registre</h2><p class="audit-grupo-sub">Plano de melhoria e documentos do semestre</p>
     <div class="audit-atalhos">
       <a class="audit-atalho" href="{% url 'qualidade:desenvolvimento' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-plano"/></svg></span><span class="audit-atalho-texto"><strong>Plano de desenvolvimento docente</strong><small>Ações coletivas a partir dos indicadores.</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:lacunas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-pendente"/></svg></span><span class="audit-atalho-texto"><strong>O que falta definir</strong><small>Configurações pendentes no semestre.</small></span></a>
       {% if perms.qualidade.exportar_agregado %}<a class="audit-atalho" href="{% url 'qualidade:relatorio' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-doc"/></svg></span><span class="audit-atalho-texto"><strong>Exportar relatório</strong><small>Excel, Word ou PDF, completo ou por seções.</small></span></a>{% endif %}
     </div>
   </section>
-  {% if perms.qualidade.gerenciar_configuracao %}<section class="audit-grupo" aria-labelledby="grupo-3">
-    <h2 id="grupo-3">Configuração</h2><p class="audit-grupo-sub">Parâmetros do semestre, definidos pela coordenação</p>
-    <div class="audit-atalhos">
-      <a class="audit-atalho" href="{% url 'qualidade:psicometria_configurar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-ajustes"/></svg></span><span class="audit-atalho-texto"><strong>Faixas da psicometria</strong><small>Cortes de dificuldade, discriminação e mínimo de estudantes.</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:blueprint_metas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-alvo"/></svg></span><span class="audit-atalho-texto"><strong>Metas da prova</strong><small>Metas de dificuldade e de Bloom.</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:alertas_configurar' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-sino"/></svg></span><span class="audit-atalho-texto"><strong>Limiares de alerta</strong><small>Limites que disparam alertas nos painéis.</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:configuracao_prova' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-ajustes"/></svg></span><span class="audit-atalho-texto"><strong>Parâmetros da prova</strong><small>Nota máxima e número de alternativas.</small></span></a>
-      <a class="audit-atalho" href="{% url 'qualidade:catalogo' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-livro"/></svg></span><span class="audit-atalho-texto"><strong>Catálogos da matriz</strong><small>DCN, eixos e tarefas clínicas.</small></span></a>
-    </div>
-  </section>{% endif %}
   {% if perms.qualidade.exportar_identificado and perms.qualidade.ver_dados_identificados %}<section class="audit-grupo" aria-labelledby="grupo-s">
-    <h2 id="grupo-s">Dados identificados</h2><p class="audit-grupo-sub">Acesso restrito e auditado</p>
+    <h2 id="grupo-s">Dados identificados</h2><p class="audit-grupo-sub">Acesso restrito e auditado, fora do fluxo normal</p>
     <div class="audit-atalhos"><a class="audit-atalho audit-atalho-sensivel" href="{% url 'qualidade:exportar_notas' %}"><span class="audit-atalho-icone" aria-hidden="true"><svg width="22" height="22"><use href="#ic-escudo"/></svg></span><span class="audit-atalho-texto"><strong>Exportar notas identificadas</strong><small>Notas por estudante. Cada exportação fica registrada.</small></span></a></div>
   </section>{% endif %}
 </main>
