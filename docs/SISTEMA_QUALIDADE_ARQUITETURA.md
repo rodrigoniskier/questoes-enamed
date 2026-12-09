@@ -1,6 +1,7 @@
 # Sistema Integrado de Gestão da Qualidade da Avaliação — arquitetura da Fase 1
 
-Status: proposta para aprovação (09/12/2026). Nada deste documento está implementado.
+Status: proposta para aprovação (revisada em 09/12/2026 após análise do Manual de Elaboração de Provas
+2024, da minuta de orientações 2026.2 e das planilhas de leitura óptica). Nada está implementado.
 Autorização do projeto: coordenação do curso. Contas locais do Django, sem login institucional.
 
 ## 1. Decisão
@@ -57,16 +58,18 @@ Todo registro analítico carrega `semestre` para permitir comparação longitudi
 
 | Modelo | Campos principais |
 |---|---|
-| `PrazoEnvio` | semestre, `uso_prova` (Integrada/Reposição), data-limite. Base de "enviadas após o prazo" com `Questao.enviada_em`. Questões antigas sem data ("Não registrada") ficam fora do cálculo e contadas à parte. |
-| `NivelDificuldadePrevisto` | questão (1:1), nível informado pelo professor (5 faixas), data. Campo novo e opcional no formulário de submissão. |
-| `CriterioChecklist` | código, grupo (técnico/pedagógico), texto, fonte (Manual UNIPÊ, INEP, NBME), versão, ativo. Catálogo versionado e editável pelo NAPED. |
+| `PrazoEnvio` | semestre, `uso_prova` (Integrada/Reposição/Reenvio), data-limite. Base de "enviadas após o prazo" com `Questao.enviada_em`. Para 2026.2 a minuta fixa: envio 19/10, análise NAPED até 30/10, reenvio 06/11, reposição 09/11. Questões antigas sem data ("Não registrada") ficam fora do cálculo e contadas à parte. |
+| `DadosElaborador` | questão (1:1): `tema`, nível de dificuldade previsto (5 níveis do Manual), Bloom segundo o elaborador, referencial indicado aos estudantes. São os campos que o Manual (item 3.4) já exige na entrega do item e que a plataforma de submissão ainda não coleta. Entram como campos novos, aditivos, no formulário. |
+| `CriterioChecklist` | código, aplica-se a (todos/resposta única/múltipla/asserção-razão), grupo (técnico/pedagógico), texto, fonte, versão, ativo. Catálogo versionado e editável pelo NAPED; carga inicial na seção 7. |
 | `AvaliacaoChecklist` | decisão (`DecisaoPreAuditoria`), critério, `atendido`. Só critérios **não atendidos** são marcados, como pedido. |
 | `ObservacaoNaped` | decisão, texto livre. Visível apenas com a permissão NAPED. |
-| `ClassificacaoQuestao` | questão (1:1), processo cognitivo (Lembrar…Criar), dimensão do conhecimento, justificativa da operação cognitiva exigida, fonte (`IA`/`HUMANO`), confirmado_por, confirmado_em, modelo/versão do prompt. |
+| `ClassificacaoQuestao` | questão (1:1), processo cognitivo (Lembrar…Criar), dimensão do conhecimento, justificativa da operação cognitiva exigida, fonte (`IA`/`HUMANO`), confirmado_por, confirmado_em, modelo/versão do prompt. O Bloom do elaborador (`DadosElaborador`) fica separado, para medir a concordância entre elaborador e NAPED. |
 | `MatrizReferencia` | descritores: competência, perfil do egresso, nível de atenção, eixo transversal, tarefa clínica, área de formação. Cadastro por semestre/versão. |
 | `ClassificacaoMatriz` | questão, descritor, tipo; permite várias por questão (integração de saberes). |
-| `Blueprint` / `BlueprintLinha` | importado da planilha de blueprint: período, disciplina, competência, objetivo, área, instrumento, Bloom, ciclo e **meta** (nº ou %). |
-| `FaixaDificuldade` | limites parametrizáveis. Padrão: >95 extremamente fácil; >75–95 fácil; >50–75 média; 30–50 difícil; <30 extremamente difícil. A validação pelo NDE é registrada. |
+| `Blueprint` / `BlueprintLinha` | importado da planilha de blueprint: período, disciplina, competência, objetivo, área, instrumento, Bloom, ciclo. |
+| `MetaComponente` | semestre, período/turma, componente, nº de questões previsto. Na Fase 1 vem do Quadro 1 da minuta (e de `questoes/data/grade_2026_2.json`, que já traz as metas por componente). |
+| `EncomendaItem` | matriz de encomenda do Manual (Apêndice A): tema, elemento do item, sugestão de construção, tipo, nível de dificuldade, professor, referencial. Opcional; permite comparar o encomendado com o item recebido. |
+| `FaixaDificuldade` | limites parametrizáveis. Padrão: >95 extremamente fácil; >75–95 fácil; >50–75 média; 30–50 difícil; <30 extremamente difícil. A validação pelo NDE é registrada. Também guarda a **composição-alvo do Manual** (50% média, 20% fáceis, 20% difíceis, 5% extremamente difíceis, 5% extremamente fáceis) para comparar planejado, previsto pelo professor e observado. |
 | `ImportacaoRegistro` | recibo único durável: hash do arquivo, tipo, semestre, contagens, usuário, data, status. Impede reimportar o mesmo arquivo. |
 | `IndicadorSemestre` | cache agregado de psicometria por questão e semestre (sem dados pessoais). |
 
@@ -74,9 +77,10 @@ Todo registro analítico carrega `semestre` para permitir comparação longitudi
 
 | Modelo | Campos principais |
 |---|---|
-| `Estudante` | código pseudonimizado (HMAC da matrícula com chave do `.env`), matrícula, nome, período, turma. Matrícula e nome só aparecem com a permissão de identificação. |
-| `ProvaAplicada` | semestre, `ProvaGerada` (id), tipo, data, nº de questões. |
-| `RespostaQuestao` | prova aplicada, estudante, `questao_id`, posição, marcação (letra, branca ou inválida), correta (calculada no servidor com o gabarito do banco). |
+| `Estudante` | código pseudonimizado (HMAC da matrícula com chave do `.env`), matrícula (RGM), nome, período, turma. Matrícula e nome só aparecem com a permissão de identificação. **CPF não é importado nem guardado**: o RGM identifica o estudante, e minimizar dados reduz o risco. |
+| `ProvaAplicada` | semestre, `ProvaGerada` (id), código do gabarito, turma, tipo, data, nº de questões. |
+| `AnulacaoQuestao` | prova aplicada, posição, `questao_id`, motivo, decisão (quem/quando). As anuladas saem da psicometria e entram no cálculo da nota conforme a regra institucional. |
+| `RespostaQuestao` | prova aplicada, estudante, `questao_id`, posição, marcação (letra ou branca; "inválida" apenas se a fonte a distinguir, ver seção 12), correta (calculada no servidor com o gabarito do banco). |
 
 O gabarito vem sempre de `Alternativa.eh_correta` no servidor, nunca do arquivo importado.
 
@@ -97,7 +101,26 @@ Fluxo: envio → validação → **prévia** → confirmação → gravação at
 - Provas e gabaritos gerados fora do sistema: importar apenas o gabarito estruturado (código da prova,
   posição, letra, `questao_id`). O PDF é opcional, com limite de tamanho.
 
-O formato exato das colunas depende de um arquivo de exemplo anonimizado ainda não recebido.
+**Formato real (planilhas de 2026.2 no Drive).** Há uma planilha por turma (P2A a P8D, mais "Desblocados"),
+cada uma com duas abas:
+
+- `Correção`: uma linha por cartão (página do PDF, nome, turma, RGM, CPF, marcadas, em branco, acertos,
+  incorretas, valor por questão, nota, observações, código do cartão, turma no cabeçalho, anuladas com marca,
+  questões no cálculo). O cabeçalho informa as anuladas oficiais e a regra: nota = 3,0 × acertos ÷ questões
+  no cálculo, com as anuladas contadas como acerto mesmo em branco e os demais brancos fora do denominador.
+- `Respostas`: linha de situação (Válida/Anulada por questão), linha do gabarito do PDF e, por cartão, a letra
+  marcada em Q01 a Q50 (célula vazia = sem resposta).
+
+O importador usa a aba `Respostas` como fonte e recalcula tudo no servidor; os totais da aba `Correção` servem
+apenas de **conferência cruzada** (divergência bloqueia a gravação). O código do cartão (por exemplo
+`861710-2A4AA3`) tem o mesmo formato de `ProvaGerada.codigo`, gerado por `codigo_prova`; o importador deve
+localizar a prova por ele e comparar o gabarito do PDF com `Alternativa.eh_correta`, parando se divergir. Essa
+correspondência ainda precisa ser confirmada contra os registros de produção.
+
+Sujeiras já visíveis nas amostras, que a validação precisa tratar com mensagem clara: RGM com e sem hífen,
+RGM ausente, CPF digitado no campo do RGM, nome do cartão divergente do cadastro, turma do cabeçalho em
+formas diferentes (`A`, `P4A`, `P4-A`, `P4 A`) e observações livres do leitor. Cartões com identificação
+duvidosa entram em uma fila de conferência manual em vez de serem associados automaticamente a um estudante.
 
 ## 6. Psicometria
 
@@ -108,8 +131,9 @@ rotulados para não haver ambiguidade. Índice de dificuldade clássico = acerto
 
 Além do pedido, e por serem padrão em testes de saúde (NBME): índice de discriminação (extremos 27% e
 correlação ponto-bisserial) e frequência por alternativa para detectar distratores que ninguém marca ou
-que atraem os melhores estudantes. Questões anuladas ou com gabarito alterado após a aplicação precisam de
-registro explícito e recálculo.
+que atraem os melhores estudantes. Questões anuladas (em 2026.2, por exemplo, quatro itens de um componente no 4º período) são excluídas da
+psicometria e registradas em `AnulacaoQuestao`; gabarito alterado após a aplicação exige novo registro e
+recálculo.
 
 Limite real: com turmas pequenas as estimativas são instáveis. A tela mostra o N e sinaliza amostras
 pequenas; a interpretação cabe ao NDE.
@@ -126,6 +150,25 @@ A classificação não pode se basear no verbo do enunciado. Proposta:
 4. Os testes usam IA simulada.
 
 A classificação é apoio à decisão do NAPED; não é validação clínica nem substitui a revisão humana.
+
+**Carga inicial do checklist NAPED (Manual 2024, Apêndice B).** Os critérios 1 a 22 viram o catálogo
+inicial (os de 23 a 26 são para itens discursivos, não usados em 2026.2): 1 texto-base coerente com os
+objetivos e com uma única situação-problema; 2 texto-base claro e sem informação desnecessária; 3 imagens
+pertinentes e de boa qualidade; 4 enunciado claro, direto e preciso; 5 alternativas não longas; 6 alternativas
+sem repetir palavras do texto-base; 7 alternativas em ordem lógica e padronizadas; 8 sem termos absolutos
+(sempre, nunca…) ou negativos que levem ao acerto por exclusão; 9 distratores plausíveis, sem pegadinha; 10
+referências do acervo da Biblioteca do UNIPÊ; 11 publicações de terceiros, confiáveis e em ABNT; 12 material
+próprio identificado como tal; 13 classificação de Bloom informada; 14 a 16 resposta única (opções coerentes,
+paralelismo sintático e semântico, concordância com o enunciado); 17 a 19 resposta múltipla (afirmações
+independentes, ao menos uma correta e uma incorreta, chave equilibrada); 20 a 22 asserção-razão (proposições
+ligadas ao contexto, estrutura simples, julgáveis independentemente). O catálogo recebe ainda as falhas do guia
+NBME que o Manual não cobre (dados numéricos inconsistentes, termos vagos de frequência, "nenhuma das
+anteriores", alternativas que dão dica ao examinando experiente) e as diretrizes do item 3.3 do Manual
+(texto-base não pode ser pretexto; a resposta deve ser deduzível antes de ler as alternativas).
+
+**Conflito a resolver:** o critério 14 do Manual pede cinco alternativas na resposta única, mas a minuta de
+2026.2 exige quatro (exceto asserção-razão), e as planilhas de 2026.2 só têm A a D. O critério vira
+parametrizado por semestre (nº de alternativas esperado), com 4 em 2026.2.
 
 ## 8. Controle de acesso e proteção de dados
 
@@ -184,19 +227,29 @@ compatíveis.
 
 ## 12. Pendências e limites
 
-Dependem da coordenação:
+Resolvidas com o material recebido em 09/12/2026: formato da leitura óptica (planilhas por turma, seção 5);
+datas-limite de 2026.2 (minuta); metas por componente (Quadro 1 da minuta, já em `grade_2026_2.json`);
+Manual de Elaboração de Provas (checklist e campos do item, seções 4 e 7).
 
-1. Arquivo de exemplo anonimizado do resultado da leitura óptica e do registro acadêmico.
-2. Datas-limite oficiais de envio por tipo de prova em 2026.2.
-3. Metas do blueprint (quantidade ou % por competência/área). A planilha recebida traz competências,
-   objetivos, instrumento e Bloom por período, mas não as proporções esperadas de itens.
-4. Lista oficial dos descritores da matriz de referência do ENAMED e do perfil do egresso.
-5. Manual de Elaboração de Provas do UNIPÊ (2024), para fechar o checklist. Ele não veio no pacote.
+Ainda dependem da coordenação:
+
+1. **Marcações inválidas.** As planilhas distinguem apenas resposta e célula vazia. Dupla marcação e rasura
+   aparecem como vazio, ou o leitor escolhe uma letra? Sem essa informação, o indicador de marcações
+   inválidas pedido não pode ser calculado e será apresentado como "não disponível na fonte".
+2. Lista oficial das questões anuladas por prova e o critério de anulação (a regra de nota está no cabeçalho
+   das planilhas; os itens anulados, apenas em observações).
+3. O que significa a planilha "Desblocados" e se há provas de reposição a importar.
+4. Proporções-alvo do blueprint por competência/área (a planilha de blueprint traz competências e objetivos
+   por período, não quantidades). A composição-alvo de dificuldade já está no Manual.
+5. Descritores oficiais da matriz de referência do ENAMED e do perfil do egresso.
 6. Aprovação das faixas de dificuldade pelo NDE.
+7. Confirmar a numeração real das provas aplicadas contra `ProvaGerada` em produção.
+8. Nota institucional sobre tratamento de dados dos estudantes. As planilhas atuais no Drive contêm nome,
+   RGM e CPF; vale restringir o compartilhamento da pasta.
 
-Limites reais: o catálogo inicial do checklist se baseará nas falhas técnicas do guia NBME (alternativas
-longas ou complexas, dados numéricos inconsistentes, termos vagos, "nenhuma das anteriores", dicas ao
-examinando experiente) e nos critérios dos guias INEP, até que o Manual do UNIPÊ seja incorporado. Os
-guias INEP 2023 e a Portaria INEP nº 478/2025 ainda não foram analisados em detalhe; as DCNs 2025 e o PPC
-não estavam no pacote. Este documento reduz risco, mas não promete ausência de defeitos, e as
-classificações geradas não constituem validação clínica dos itens.
+Limites reais: o checklist inicial segue o Manual do UNIPÊ (2024) e o guia NBME. O guia INEP 2023 e a
+Portaria INEP nº 478/2025 ainda não foram analisados em detalhe; o guia INEP 2026 só até o sumário; as DCNs
+2025 e o PPC não estavam no pacote. A classificação de Bloom do Manual vem de uma figura (Anexo 1) que não
+pôde ser lida como texto; as seis categorias de Bloom revisado serão cadastradas manualmente e conferidas
+com você. Este documento reduz risco, mas não promete ausência de defeitos, e as classificações geradas não
+constituem validação clínica dos itens.
